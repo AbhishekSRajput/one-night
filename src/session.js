@@ -120,7 +120,8 @@ export class RemoteSession extends Session {
       this.outbox.push(entry);
       for (const e of step(this.state, this.mine(actions))) if (this.isOwn(e)) events.push(e);
     }
-    if (this.outbox.length >= 2) {
+    // Three ticks at a time keeps the message count, and the server bill, down.
+    if (this.outbox.length >= 3) {
       this.post({ t: 'in', run: this.run, ticks: this.outbox });
       this.outbox = [];
     }

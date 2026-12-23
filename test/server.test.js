@@ -4,6 +4,7 @@ import { createServer } from 'node:http';
 import { once } from 'node:events';
 import { WebSocket } from 'ws';
 import { attachRooms } from '../server/local.js';
+import { RoomHost, isCode, newCode } from '../server/host.js';
 
 test('two real connections meet in a room, play, and leave', async () => {
   const http = createServer();
@@ -40,10 +41,57 @@ test('two real connections meet in a room, play, and leave', async () => {
     b.close();
     await once(b, 'close');
     await new Promise((r) => setTimeout(r, 100));
-    assert.equal(rooms.get(code).members.size, 1);
+    assert.equal(rooms.get(code).room.members.size, 1);
   } finally {
     stop();
     http.close();
     await once(http, 'close');
+  }
+});
+
+const fakeSocket = () => {
+  const socket = { got: [], open: true, send: (text) => socket.got.push(JSON.parse(text)), close: () => (socket.open = false) };
+  return socket;
+};
+const pause = (ms) => new Promise((r) => setTimeout(r, ms));
+
+test('room codes are easy to read out and hard to guess', () => {
+  const codes = Array.from({ length: 2000 }, newCode);
+  assert.ok(codes.every(isCode));
+  assert.ok(new Set(codes).size > 1990);
+  for (const bad of ['', 'abc', 'ABCDE0', 'ABCDEFG', 'NOROOM']) assert.equal(isCode(bad), false, bad);
+});
+
+test('unused rooms close by themselves, and running ones do not', async () => {
+  let closed = 0;
+  const host = new RoomHost('TEST22', { emptyLasts: 60, idleLasts: 120, onClosed: () => closed++ });
+  const a = fakeSocket();
+  const line = host.connect(a);
+  line.message(JSON.stringify({ t: 'start' }));
+  await pause(250);
+  assert.equal(closed, 0, 'still playing');
+  const ticks = host.room.state.tick;
+  assert.ok(ticks > 9 && ticks < 22, `kept time (${ticks} ticks in a quarter second)`);
+  line.closed();
+  assert.equal(host.clock, null, 'an empty room stops its clock');
+  await pause(100);
+  assert.equal(closed, 1);
+
+  const idle = new RoomHost('TEST23', { idleLasts: 60, onClosed: () => closed++ });
+  const b = fakeSocket();
+  idle.connect(b);
+  await pause(120);
+  assert.equal(closed, 2);
+  assert.equal(b.got.at(-1).reason, 'idle');
+  assert.equal(b.open, false);
+});
+
+test('a flood of messages, or a huge one, gets hung up on', () => {
+  for (const attack of [(line) => line.message('x'.repeat(70_000)), (line) => { for (let i = 0; i < 400; i++) line.message('{}'); }]) {
+    const host = new RoomHost('TEST24');
+    const socket = fakeSocket();
+    attack(host.connect(socket));
+    assert.equal(socket.open, false);
+    host.stop();
   }
 });

@@ -1,6 +1,15 @@
 # One Night: plan
 
-Status: step 1 is built, and Abhishek wanted another run after playing it. Step 2 is built and waiting for him to play it with a friend. Run it with `npm run dev`, or `npm run wifi` to invite a computer on the same Wi-Fi. Test it with `npm test`, and compare strategies with `npm run balance`.
+Status: steps 1 and 2 are built. **Decision: co-op is the heart of the game**, so playing online comes before the art. Step 3 is built and tested on this Mac, and waits for Abhishek's approval to publish.
+
+| Command | What it does |
+|---|---|
+| `npm run dev` | Play on this computer |
+| `npm run wifi` | Play with a computer on the same Wi-Fi |
+| `npm run online` | Run the online version on this computer, without an account |
+| `npm run deploy` | Publish the online version (needs a Cloudflare account) |
+| `npm test` | Run the tests |
+| `npm run balance` | Compare solo strategies with bots |
 
 ## The game in one line
 
@@ -43,7 +52,7 @@ Shielding the fire gives the player something to do at night besides wait. It is
 
 ## Co-op (2 players)
 
-Same cove, same storm, one shared fire. Solo stays fully playable.
+This is the heart of the game: when a choice helps co-op and hurts solo, co-op wins. Same cove, same storm, one shared fire. Solo stays playable.
 
 - **Split the day.** One gathers while the other patches. The work roughly doubles, so two players still cannot do everything: the fire burns about twice as fast, gusts are twice as strong, each roof corner needs two layers of fronds, and each player needs their own food. There is more wood to find.
 - **Split the night.** One shields the fire from gusts while the other goes out for wood. This is the moment co-op is built around.
@@ -77,7 +86,7 @@ Desktop only: mouse to look, WASD to walk, Shift to run, E (hold) to use or pick
   - The rules run in fixed time steps, and storms come from a seed, so every player gets the same gusts.
   - The whole game state can be saved as plain data and sent over a network.
 - **Hiding lag:** each browser plays its own player's actions at once, then corrects itself from the server's updates.
-- **Online play:** the same rules run in a small room server (`server/room.js`) that both browsers connect to, so neither player is the host and nobody's exit ends the run. Suggested service: Cloudflare Durable Objects. Check current pricing and get Abhishek's approval before signing up for anything.
+- **Online play:** the same rules run in a small room server (`server/room.js`) that both browsers connect to, so neither player is the host and nobody's exit ends the run. It runs in Node for local play and on Cloudflare for online play.
 - Target: 60 fps at 1080p on this M1 Mac.
 
 ## Build order
@@ -86,9 +95,22 @@ Desktop only: mouse to look, WASD to walk, Shift to run, E (hold) to use or pick
    **Stop here: Abhishek plays it.** If it is not fun, change the rules before going further.
 2. **Grey blocks, two players.** First two browser windows on this Mac with a local room server, then a friend on another computer on the same Wi-Fi. Add rescue and pings. No online service is needed yet.
    **Stop here: Abhishek plays it with a friend.** Decide whether co-op is the heart of the game or an extra.
-3. **Atmosphere.** Cove, sky, waves, rain, fire, wind and sound.
-4. **Finish.** Title screen, room links, pause, volume, mouse sensitivity, balance, performance.
-5. **Share.** Build it for itch.io and put the room server online. Abhishek handles the accounts and the upload.
+3. **Online.** Play with a friend anywhere, through a link. Moved forward because co-op is the heart of the game.
+   **Stop here: Abhishek plays it with a friend on another internet connection.**
+4. **Atmosphere.** Cove, sky, waves, rain, fire, wind and sound. The two players and how they work together get the most care: readable figures, carrying, dragging and shielding.
+5. **Finish.** Title screen, pause, volume, mouse sensitivity, balance, performance.
+6. **Share.** Build it for itch.io. Abhishek handles the account and the upload.
+
+## Running it online
+
+One Cloudflare Worker serves the game, and each room is one Durable Object. Checked on 23 December 2026 against [Cloudflare's pricing page](https://developers.cloudflare.com/durable-objects/platform/pricing/); check again before a public release.
+
+- The free plan allows 100,000 requests and 13,000 GB-seconds a day. Beyond that it returns errors and does not charge.
+- Every 20 messages from a player count as one request. A five-minute run for two uses about 600 requests and 38 GB-seconds, so the free plan covers roughly 160 runs a day. This is an estimate until real use confirms it.
+- The paid plan starts at US$5 a month. Ask Abhishek before switching to it.
+- Rooms close after 20 minutes without play, so a forgotten tab does not use up the allowance.
+- Anyone with the link can join while there is a free place. Codes are random and rooms hold two.
+- After publishing, run `node test/check-online.js https://the-address` to check the real thing.
 
 ## Done when
 

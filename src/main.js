@@ -51,10 +51,10 @@ function showTitle() {
   showBackdrop();
   showPanel(
     'One Night',
-    'You have three minutes of daylight before a storm. Gather wood, patch the shelter or find food. You will not have time for everything. Then keep the fire alive until sunrise.',
+    'Three minutes of daylight, then a storm. Split up to gather wood, patch the shelter and find food, because you will not have time for everything. Then keep one fire alive together until sunrise.',
     [
-      ['Play alone', () => playAlone('full')],
       ['Play with a friend', () => enterRoom()],
+      ['Play alone', () => playAlone('full')],
       ['Practise the storm', () => playAlone('storm')],
     ],
   );
@@ -141,6 +141,7 @@ const REASONS = {
   'no-room': 'That game has ended. Ask your friend for a new link, or start your own.',
   busy: 'Too many games are running right now. Try again soon.',
   lost: 'The connection was lost.',
+  idle: 'The room closed because nobody was playing.',
 };
 
 function setAddress(code) {

@@ -13,7 +13,7 @@ npm install
 npm run dev
 ```
 
-Open http://localhost:5173. To play with someone on the same Wi-Fi, use `npm run wifi` instead and send them the link the game gives you.
+Open http://localhost:5173. To play with someone on the same Wi-Fi, use `npm run wifi` instead and send them the link the game gives you. `npm run online` runs the same thing on Cloudflare's local runtime, and `npm run deploy` publishes it to your own Cloudflare account.
 
 ## Controls
 

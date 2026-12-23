@@ -6,7 +6,9 @@
     "dev": "vite",
     "build": "vite build",
     "balance": "node test/balance.js",
-    "wifi": "vite build && vite preview --host"
+    "wifi": "vite build && vite preview --host",
+    "online": "vite build && wrangler dev",
+    "deploy": "vite build && wrangler deploy"
   },
   "type": "module",
   "dependencies": {
