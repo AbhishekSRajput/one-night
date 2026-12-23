@@ -23,7 +23,7 @@ export const SETTINGS = {
 
   fire: {
     maxFuel: 4, // logs
-    secondsPerLogDay: 45,
+    secondsPerLogDay: 110,
     warmRadius: 4,
   },
 
@@ -48,17 +48,17 @@ export const SETTINGS = {
   // What changes with the number of players. If a friend leaves, the game drops back to 1.
   crew: {
     1: {
-      secondsPerLogStorm: 8, // no roof
-      secondsPerLogRoofed: 15, // every corner fully patched
-      gustFuelPerSecond: 0.45, // logs lost while nobody shields
+      secondsPerLogStorm: 40, // no roof
+      secondsPerLogRoofed: 75, // every corner fully patched
+      gustFuelPerSecond: 0.04, // logs lost while nobody shields
       roofLayers: 1, // fronds needed on each corner
       items: { nearLogs: 2, beachLogs: 8, forestLogs: 16, fronds: 8, mussels: 4 },
       practicePile: 6,
     },
     2: {
-      secondsPerLogStorm: 4,
-      secondsPerLogRoofed: 8,
-      gustFuelPerSecond: 0.9,
+      secondsPerLogStorm: 36,
+      secondsPerLogRoofed: 70,
+      gustFuelPerSecond: 0.05,
       roofLayers: 2,
       items: { nearLogs: 3, beachLogs: 13, forestLogs: 26, fronds: 12, mussels: 6 },
       practicePile: 12,

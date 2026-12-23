@@ -107,15 +107,14 @@ test('pings: limited in number, known kinds only, and allowed while collapsed', 
   assert.equal(ping('wood'), 1);
 });
 
-test('two players: splitting the work wins, and freeloading or ignoring gusts does not', () => {
+test('two players: any friendly effort sees the sunrise, and only doing nothing at all does not', () => {
   const winRate = (name) => {
     let wins = 0;
     for (let seed = 101; seed <= 112; seed++)
       if (play(seed, DUOS[name].map((p) => ({ ...p, hesitation: 3 }))).state.phase === 'won') wins++;
     return wins / 12;
   };
-  for (const name of ['both only gather wood', 'one wood, one roof', 'wood, and both eat'])
-    assert.ok(winRate(name) >= 0.5, name);
-  for (const name of ['both do nothing', 'one friend does nothing', 'nobody shields'])
-    assert.ok(winRate(name) <= 0.4, name);
+  for (const name of ['both only gather wood', 'one wood, one roof', 'wood, and both eat', 'nobody shields', 'one friend does nothing'])
+    assert.ok(winRate(name) >= 0.9, `${name}: ${winRate(name)}`);
+  assert.equal(winRate('both do nothing'), 0);
 });

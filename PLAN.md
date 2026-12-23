@@ -1,126 +1,144 @@
-# One Night: plan
+# One Night: build plan
 
-Status: steps 1 and 2 are built. **Decision: co-op is the heart of the game**, so playing online comes before the art. **Decision: the game is played in third person.** Step 3 is live at https://one-night.codecube99.workers.dev and waits for Abhishek to play it with a friend on another connection.
+**Direction, set by Abhishek on 23 December 2026:** realistic graphics, so you can sit and admire the beauty of nature. A chill, relaxing game, not an arcade one. Built test-first, in stages.
+
+## The game in one line
+
+You and a friend spend one evening and one stormy night in a quiet cove, with a fire to look after and nowhere else to be.
+
+## Where it stands
+
+The grey-block game is finished: solo and online co-op, in third person, live at https://one-night.codecube99.workers.dev. It works, but it looks generic and plays like a race against the clock. This plan changes both.
+
+Already done for the new direction: **the fire burns slowly.** With two players a log used to last 4 seconds in the storm. It now lasts 36 seconds, or 70 under a finished roof, and a full fire can be left alone for a minute and a half. Ignoring a gust no longer costs you the night.
+
+## What makes it calm
+
+These are Claude's proposals from the direction above. Abhishek can change any of them.
+
+| Now | Becomes |
+|---|---|
+| 3 minutes of daylight | About 12 minutes, from golden afternoon to dusk |
+| 2 minutes of storm | About 6 minutes, building and fading slowly |
+| The game stops at sunrise | A slow dawn, then stay as long as you like |
+| Score and "You lost" | Neither. Morning always comes |
+| Warmth runs out and you collapse | You get cold: slower steps, visible breath, softer colours. Sitting by the fire or beside your friend warms you |
+| 20 seconds to rescue a friend | A cold friend can be helped up and walked back to the fire, with no countdown |
+| Gust markers and yellow warnings | The wind rises and the flames lean. Standing in the way shelters them, and nothing on screen tells you to |
+| Bars and numbers always on screen | A clear screen. Small hints appear only when you are near something |
+| Always a job to do | **Sitting** is a real action: on sand, a log or a rock, alone or side by side. The camera settles back and everything else fades away |
+
+## Stages
+
+Each stage ends with something to play. Abhishek plays it and says yes before the next one starts.
+
+### Stage 1. A place to sit
+The biggest change for the least risk, and nothing to download.
+- A real sky: sun, colour and haze worked out from the time of day, drifting clouds, then moon and stars
+- A real sea: moving waves, reflections of the sky, sun glitter, foam running up the sand
+- Natural ground in place of the flat plane: dunes, a sloping beach, uneven forest floor
+- Camera exposure that adjusts like an eye, and soft long shadows
+- Sitting down, and the longer evening
+
+**Tests first:** the sun sets where and when it should; sky brightness and colour follow the time of day with no jumps; both players see the same waves, clouds and light; feet meet the ground everywhere and every item is reachable; sitting works, warms you by the fire, and ends when you move; the evening lasts as long as planned.
+**You decide:** sit on the beach at golden hour for two minutes. Do you want to stay?
+
+### Stage 2. A calm game
+- Everything else in the table above: no score, no losing, no countdowns, a clear screen
+- Weather that comes and goes gradually
+
+**Tests first:** no path through the game ends in failure; morning always comes; cold slows you but never stops you; nothing on screen counts down.
+**You decide:** play a whole night with a friend. Did anything make you hurry?
+
+### Stage 3. The land
+- Scanned cliffs, sea rocks, trees, driftwood, grass, ferns and moss in place of the blocks
+- Sand, forest floor and rock surfaces that blend into each other, darker where the sea wets them
+- Wind moving through the trees and grass
+
+**Tests first:** every asset is listed with its source and licence; nothing goes over the size limits; everything you can walk into matches what you see; distant trees use simpler versions.
+**You decide:** walk around for five minutes. Is there a view you would take a photo of?
+
+### Stage 4. Fire, rain and storm
+- A fire with real flames, glowing embers, sparks and smoke, lighting the faces and trees around it
+- Rain that wets sand, rock and clothes, with drips from the roof
+- A storm that rolls in from the sea, distant lightning, and mist at dawn
+
+**Tests first:** the fire's size and light follow its fuel; surfaces get wet and dry gradually; lightning never flashes fast enough to be unsafe; the storm holds the frame rate.
+**You decide:** watch the fire for two minutes with the sound off.
+
+### Stage 5. The people
+The hardest part, because eyes notice every flaw in a person. To keep it believable: warm outdoor clothes and hoods, mostly seen from behind, by firelight.
+- Two realistic figures in place of the blocks
+- Natural walking, carrying, crouching, sitting and warming hands
+
+**Tests first:** every action has an animation; feet do not slide; your friend's figure does what your friend is doing.
+**You decide:** does your friend feel like a person sitting next to you?
+
+### Stage 6. Sound
+Surf, wind in the trees, rain on leaves and on the roof, birds at dusk and dawn, a crackling fire. No music unless Abhishek wants it.
+
+**Tests first:** sounds follow what is happening and where it is; nothing starts or stops abruptly; the volume stays even.
+**You decide:** play with your eyes closed for a minute.
+
+### Stage 7. Finish and share
+Loading screen, settings for quality, volume and mouse, checks on weaker computers, then publish. Later, itch.io.
+
+## How we build it test-first
+
+For every change: write a test that fails, make it pass, then tidy up. A test is changed only when the design changes, and the commit says why.
+
+Tests can prove that something is correct, fast and the right size. They cannot prove that it is beautiful. So each stage has both:
+
+| Checked by tests | Checked by eye |
+|---|---|
+| Rules, timing, co-op, slow connections | Does it look real? |
+| Light, waves and ground as plain calculations | Is it calm? |
+| Frame time and download size limits | Would you sit here? |
+| Asset licences | Abhishek decides |
+
+Before and after pictures from the same fixed viewpoints go with each stage, so changes are easy to compare.
+
+## Limits
+
+- **Speed:** a steady 60 frames a second at 1080p on Abhishek's M1 Mac, plugged in. If a stage misses that, the fix comes before the next stage: fewer pixels scaled up cleverly, simpler distant scenery, or a lighter effect.
+- **Download:** you can start within about 25 MB, and the whole game stays under about 80 MB.
+- **Honest expectation:** this will look like a good nature game in a browser. It will not match Unreal Engine on a gaming PC, and the M1 is a real limit. Stage 1 will show how far it can go before any large downloads.
+
+## Assets
+
+Only CC0 (public domain) files, because the repository is public. Licences checked on 23 December 2026.
+
+| Source | For | Licence |
+|---|---|---|
+| [Poly Haven](https://polyhaven.com/license) | Scanned rocks, cliffs, trees, plants, wood, ground surfaces | CC0 |
+| [ambientCG](https://docs.ambientcg.com/license/) | Extra surfaces | CC0 |
+| [MakeHuman](https://static.makehumancommunity.org/about/license.html) core assets | People | CC0. Extra clothes and hair need checking one by one |
+| [Quaternius Universal Animation Library](https://quaternius.com/packs/universalanimationlibrary.html), free version | Movement | CC0 |
+
+- Stage 3 needs about 750 MB of originals from Poly Haven. They stay on the Mac, outside the repository, and are cut down to fit the limits above. **Ask Abhishek before downloading.**
+- Poly Haven has no palm trees, so the cove becomes a rocky northern shore with wind-shaped trees. The roof uses branches in place of palm fronds.
+- Every file is listed in `ASSETS.md` with its source and licence.
+
+## How it works underneath
+
+- The rules are plain JavaScript in `src/rules`, with no graphics, so they can be tested quickly. All tuning numbers are in `settings.js`.
+- The room server runs the real game. Each browser plays its own player's actions at once, then corrects itself, which hides lag. The same server code runs in Node and on Cloudflare.
+- Sky, waves and ground are calculated from the shared game clock, so both players see the same thing without sending any of it.
+- Three.js with WebGPU, falling back to WebGL 2 with simpler effects.
 
 | Command | What it does |
 |---|---|
 | `npm run dev` | Play on this computer |
 | `npm run wifi` | Play with a computer on the same Wi-Fi |
-| `npm run online` | Run the online version on this computer, without an account |
-| `npm run deploy` | Publish the online version (needs a Cloudflare account) |
+| `npm run online` | Run the online version on this computer |
+| `npm run deploy` | Publish it. Ask Abhishek first |
 | `npm test` | Run the tests |
-| `npm run balance` | Compare solo strategies with bots |
+| `node test/check-online.js https://the-address` | Check a published copy with two bots |
 
-## The game in one line
+## Running costs
 
-You wash up in a tiny cove with three minutes of daylight. Get ready, then keep your fire alive through the storm until sunrise. Play alone or with one friend.
-
-## The question this answers
-
-Is surviving the storm fun enough that people press restart? If yes, the bigger Unreal game is worth resuming. If no, change the design before spending more.
-
-## One run (about 5 minutes)
-
-1. **Day, 3:00.** Explore, gather, prepare. The sun visibly sinks, so there is little need for a clock.
-2. **Storm, 2:00.** Dark, rain, wind. Feed the fire and stay warm. Going out for more wood is possible but costly.
-3. **End.** Sunrise and a score, or you freeze. Restart with one key.
-
-## The choice
-
-There is time to do two of these three jobs well, not all three.
-
-| Job | Reward | Rough time |
-|---|---|---|
-| Gather firewood | Fuel for the night, 3 logs per trip | 35 s per trip |
-| Patch the shelter | Fire burns slower in the storm | 70 s |
-| Find and cook food | You lose warmth more slowly all night | 45 s |
-
-## Rules (all numbers are in `src/rules/settings.js`)
-
-- **Warmth** is the only meter: 0 to 100. At 0 you lose.
-- Near a lit fire you warm up. Away from it at night you cool down, faster in the rain.
-- You start unlit and slightly cold, at 70 warmth.
-- Fire burns one log every 45 s by day. In the storm that becomes 8 s, or 15 s with the roof fully patched. Each of the four roof corners helps a little.
-- So the storm needs about 15 logs unpatched, or 8 patched, plus whatever the gusts take. The first draft (12 s and 20 s) was too easy: in bot tests, every plan with some wood won.
-- The fire holds 4 logs at most, so it needs regular feeding.
-- Hands hold 3 logs, 2 palm fronds or 1 helping of mussels. You can only run with empty hands.
-- If the fire goes out, it can be relit with a log, but this takes several seconds in the cold.
-- Gusts arrive during the storm with a sound and visual warning. A gust eats fuel unless you stand on the windy side to shield the fire.
-- **Score:** warmth left, plus logs left, plus a bonus for never losing the fire.
-
-Shielding the fire gives the player something to do at night besides wait. It is the riskiest idea here, so test it first.
-
-## Co-op (2 players)
-
-This is the heart of the game: when a choice helps co-op and hurts solo, co-op wins. Same cove, same storm, one shared fire. Solo stays playable.
-
-- **Split the day.** One gathers while the other patches. The work roughly doubles, so two players still cannot do everything: the fire burns about twice as fast, gusts are twice as strong, each roof corner needs two layers of fronds, and each player needs their own food. There is more wood to find.
-- **Split the night.** One shields the fire from gusts while the other goes out for wood. This is the moment co-op is built around.
-- **Rescue.** At 0 warmth a player collapses instead of losing. Their friend has 20 s to reach them, then holds E to drag them. Four seconds beside a lit fire puts them back on their feet. The run is lost only when both are down, or a collapsed player is not reached in time.
-- **Shared score.** Both win or lose together.
-- **Joining.** One player creates a room and sends the link. No accounts, no matchmaking with strangers.
-- **If a friend disconnects,** the run continues and the difficulty drops back to solo. They can rejoin with the same link.
-- **Pausing** is solo only. In co-op the storm keeps going.
-- **Talking.** Use a normal voice call for now. Q sends a ping that fits the moment: "Help!" when freezing, "Need wood!" when the pile is empty in the storm, otherwise "Over here!".
-
-## Controls
-
-Desktop only: mouse to look, WASD to walk, Shift to run, E (hold) to use or pick up, G to drop, V to switch between first and third person, M to mute, Q to ping in co-op, R to restart from the pause or end screen, Esc to pause.
-
-## Look and sound
-
-- Low-poly 3D in **third person**, with the camera over the right shoulder. The body turns the way it walks and towards what it is working on, and spreads its arms when shielding the fire, so a friend can read what you are doing. V still switches to first person, but new art only has to work in third person. In co-op your friend appears as a simple low-poly figure with a lantern, so you can find each other in the dark.
-- Everything is made in code, so there are no asset downloads or licences to track.
-- Warm firelight against cold blue storm is the main visual idea.
-- Custom GPU effects: rain, waves, fire and sparks, trees bending in wind.
-- Sound is generated in the browser: surf, wind, rain, fire crackle, thunder.
-
-## Technical approach
-
-- Three.js with its WebGPU renderer, and Vite to run and build it.
-- Falls back to WebGL 2 on older browsers, with simpler effects if needed.
-- Game rules are kept separate from graphics, so they can be tested without a browser.
-- **Ready for co-op from the first line of code:**
-  - The rules always handle a list of players. Solo is a list of one.
-  - Players never change the game directly. They send actions ("pick up log 4") and the rules accept or refuse them, so two people cannot grab the same log.
-  - The rules run in fixed time steps, and storms come from a seed, so every player gets the same gusts.
-  - The whole game state can be saved as plain data and sent over a network.
-- **Hiding lag:** each browser plays its own player's actions at once, then corrects itself from the server's updates.
-- **Online play:** the same rules run in a small room server (`server/room.js`) that both browsers connect to, so neither player is the host and nobody's exit ends the run. It runs in Node for local play and on Cloudflare for online play.
-- Target: 60 fps at 1080p on this M1 Mac.
-
-## Build order
-
-1. **Grey blocks, solo, full rules.** Walk, gather, fire, shelter, food, storm, win and lose. Built on the co-op-ready rules above.
-   **Stop here: Abhishek plays it.** If it is not fun, change the rules before going further.
-2. **Grey blocks, two players.** First two browser windows on this Mac with a local room server, then a friend on another computer on the same Wi-Fi. Add rescue and pings. No online service is needed yet.
-   **Stop here: Abhishek plays it with a friend.** Decide whether co-op is the heart of the game or an extra.
-3. **Online.** Play with a friend anywhere, through a link. Moved forward because co-op is the heart of the game.
-   **Stop here: Abhishek plays it with a friend on another internet connection.**
-4. **Atmosphere.** Cove, sky, waves, rain, fire, wind and sound. The two players and how they work together get the most care: readable figures, carrying, dragging and shielding.
-5. **Finish.** Title screen, pause, volume, mouse sensitivity, balance, performance.
-6. **Share.** Build it for itch.io. Abhishek handles the account and the upload.
-
-## Running it online
-
-One Cloudflare Worker serves the game, and each room is one Durable Object. Checked on 23 December 2026 against [Cloudflare's pricing page](https://developers.cloudflare.com/durable-objects/platform/pricing/); check again before a public release.
-
-- It runs on a US$5 a month plan that is shared with other projects.
-- That plan includes 1 million Durable Object requests and 400,000 GB-seconds a month. Beyond that it charges US$0.15 per million requests and US$12.50 per million GB-seconds.
-- Every 20 messages from a player count as one request. A five-minute run for two uses about 600 requests and 38 GB-seconds. So the plan covers roughly 1,600 runs a month, and each one after that costs about US$0.0006. This is an estimate until real use confirms it.
-- One visitor can open 5 rooms and join 30 times a minute, which limits what a prankster could cost.
-- Rooms close after 20 minutes without play, so a forgotten tab does not use up the allowance.
-- Anyone with the link can join while there is a free place. Codes are random and rooms hold two.
-- After publishing, run `node test/check-online.js https://the-address` to check the real thing.
-
-## Done when
-
-- A full run works from start to finish with no errors.
-- It holds 60 fps on this Mac during the storm.
-- Automated tests show that doing nothing loses, and that more than one strategy can win, for one player and for two.
-- Two players on different home connections finish a run, and both see the same fire, logs and gusts.
-- About five people play it unaided, and at least three choose to play again.
+It runs on a US$5 a month Cloudflare plan shared with other projects ([pricing](https://developers.cloudflare.com/durable-objects/platform/pricing/)). Time in a room is the main cost, and calmer games last longer: a 25-minute evening for two uses roughly 190 GB-seconds and 3,000 requests, about US$0.003 once the plan's monthly allowance is used up. Serving the larger files is free. Rooms close after 20 minutes without play, and one visitor can open 5 rooms a minute.
 
 ## Not in this version
 
-More than two players, built-in voice chat, matchmaking, enemies, animals, crafting menus, saving, phones and controllers, accounts, leaderboards, more than one night.
+Enemies, animals to hunt, crafting menus, scores, more than two players, voice chat, matchmaking, phones, a larger island.

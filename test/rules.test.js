@@ -107,7 +107,7 @@ test('each roof panel slows the fire, and shielding stops a gust stealing fuel',
   const half = [1, 1, 0, 0];
   const full = [1, 1, 1, 1];
   // Seed 1's first gust must not blow from where the player starts, or the test means nothing.
-  assert.ok(burn(none, false) > burn(none, true) + 1);
+  assert.ok(burn(none, false) > burn(none, true) * 1.5, 'shielding is worth doing');
   assert.ok(burn(none, true) > burn(half, true));
   assert.ok(burn(half, true) > burn(full, true));
 });
@@ -128,8 +128,8 @@ test('every item can be reached, and players never leave land or enter obstacles
   }
 });
 
-test('the storm practice run is lost by standing still and can be won', () => {
-  assert.equal(play(3, [STRATEGIES['do nothing']], 'storm').state.phase, 'lost');
+test('the storm practice run can be spent sitting by the fire, or tending it', () => {
+  assert.equal(play(3, [STRATEGIES['do nothing']], 'storm').state.phase, 'won');
   assert.equal(play(3, [{ jobs: [] }], 'storm').state.phase, 'won');
 });
 

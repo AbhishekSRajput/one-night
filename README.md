@@ -1,8 +1,8 @@
 # One Night
 
-A small co-op survival game for the browser. You and a friend wash up in a tiny cove with three minutes of daylight. Gather wood, patch the shelter or find food, then keep one shared fire alive through the storm until sunrise.
+A small, calm co-op game for the browser. You and a friend spend one evening and one stormy night in a quiet cove, looking after a shared fire until sunrise.
 
-Made with [Three.js](https://threejs.org) and its WebGPU renderer, with WebGL 2 as a fallback. It is a work in progress: the look is still plain blocks while the game itself gets tested. See [PLAN.md](PLAN.md).
+Made with [Three.js](https://threejs.org) and its WebGPU renderer, with WebGL 2 as a fallback. It is a work in progress. The game works online, and the plain blocks are about to be replaced with realistic scenery. See [PLAN.md](PLAN.md).
 
 **[Play it now](https://one-night.codecube99.workers.dev)** on a computer with a mouse and keyboard.
 

@@ -14,8 +14,8 @@ for (const name of ['do nothing', 'roof and food, no wood'])
   test(`quick player always loses: ${name}`, () => assert.equal(winRate(name), 0));
 
 for (const name of ['wood only', 'wood, then roof', 'wood, then food'])
-  test(`quick player can win: ${name}`, () => assert.ok(winRate(name) >= 0.5));
+  test(`quick player can win: ${name}`, () => assert.ok(winRate(name) >= 0.9));
 
 for (const name of ['wood only', 'roof plan'])
-  test(`quick player usually loses by ignoring gusts: ${name}`, () =>
-    assert.ok(winRate(`${name}, ignores gusts`) <= 0.6));
+  test(`quick player can enjoy the night without minding the gusts: ${name}`, () =>
+    assert.ok(winRate(`${name}, ignores gusts`) >= 0.9));
