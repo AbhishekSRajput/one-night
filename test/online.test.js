@@ -133,7 +133,7 @@ for (const [label, options] of [['same Wi-Fi', { lag: 0.01, jitter: 0.01 }], ['a
     bots[0].friends = [bots[1]];
     bots[1].friends = [bots[0]];
     let fireGap = 0;
-    while (!isOver(net.room.state) && net.now < 400) {
+    while (!isOver(net.room.state) && net.now < 1200) {
       for (const bot of bots) for (const { action } of bot.next()) bot.source.send(action);
       net.tick();
       fireGap = Math.max(fireGap, Math.abs(a.session.state.pile - b.session.state.pile));

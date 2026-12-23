@@ -1,11 +1,12 @@
 // Every number worth tuning lives here. Times are seconds, distances are metres.
 export const SETTINGS = {
   tickRate: 60,
-  dayLength: 180,
-  stormLength: 120,
+  dayLength: 720, // a long, slow evening
+  stormLength: 360,
 
   player: { radius: 0.35, walk: 3.6, run: 6 }, // running needs empty hands
   reach: 2.3,
+  seatReach: 1.7,
   carry: { log: 3, frond: 2, mussel: 1 },
 
   // How long E must be held.
@@ -23,7 +24,7 @@ export const SETTINGS = {
 
   fire: {
     maxFuel: 4, // logs
-    secondsPerLogDay: 110,
+    secondsPerLogDay: 180,
     warmRadius: 4,
   },
 
@@ -31,14 +32,15 @@ export const SETTINGS = {
     start: 70,
     max: 100,
     gainByFire: 2.5, // per second, less when the fire is low
-    lossInStorm: 3.6, // per second, away from a lit fire
+    lossInStorm: 1.2, // per second, away from a lit fire
     fedLossFactor: 0.5,
+    sittingGain: 1.6, // sitting by the fire warms you faster
   },
 
   gust: {
     firstAfter: 9, // into the storm
-    gapMin: 13,
-    gapMax: 18,
+    gapMin: 28,
+    gapMax: 50,
     warning: 3.5,
     blow: 3.5,
     shieldRadius: 3.2,
@@ -48,17 +50,17 @@ export const SETTINGS = {
   // What changes with the number of players. If a friend leaves, the game drops back to 1.
   crew: {
     1: {
-      secondsPerLogStorm: 40, // no roof
-      secondsPerLogRoofed: 75, // every corner fully patched
-      gustFuelPerSecond: 0.04, // logs lost while nobody shields
+      secondsPerLogStorm: 95, // no roof
+      secondsPerLogRoofed: 160, // every corner fully patched
+      gustFuelPerSecond: 0.03, // logs lost while nobody shields
       roofLayers: 1, // fronds needed on each corner
       items: { nearLogs: 2, beachLogs: 8, forestLogs: 16, fronds: 8, mussels: 4 },
       practicePile: 6,
     },
     2: {
-      secondsPerLogStorm: 36,
-      secondsPerLogRoofed: 70,
-      gustFuelPerSecond: 0.05,
+      secondsPerLogStorm: 85,
+      secondsPerLogRoofed: 150,
+      gustFuelPerSecond: 0.035,
       roofLayers: 2,
       items: { nearLogs: 3, beachLogs: 13, forestLogs: 26, fronds: 12, mussels: 6 },
       practicePile: 12,

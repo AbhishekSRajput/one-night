@@ -7,7 +7,7 @@
 //   - time moves in fixed ticks, and all randomness comes from the seed
 import { SETTINGS as S } from './settings.js';
 import { between } from './random.js';
-import { FIRE, PILE, POSTS, START, onLand, resolveCollisions, scatterItems } from './world.js';
+import { FIRE, PILE, POSTS, SEATS, START, seatSpot, onLand, resolveCollisions, scatterItems } from './world.js';
 
 export const TICK = 1 / S.tickRate;
 const RUN_LENGTH = S.dayLength + S.stormLength;
@@ -50,6 +50,7 @@ function newPlayer(id, i) {
     down: false,
     downLeft: 0, // seconds a friend still has to reach them
     thaw: 0,
+    sitting: null, // { seat, spot }, where seat is -1 on the bare ground
     hands: { kind: null, count: 0 },
     use: null, // { target, verb, elapsed, duration }
     ping: null, // { kind, at }
@@ -226,6 +227,20 @@ export function facingTarget(state, player) {
   return best;
 }
 
+/** The free place on the nearest driftwood log, if one is close enough to sit on. */
+export function seatNear(state, player) {
+  let best = null;
+  SEATS.forEach((seat, index) => {
+    const d = distance(player, seat);
+    if (d > S.seatReach || (best && d >= best.d)) return;
+    const taken = state.players.filter((p) => p.id !== player.id && p.sitting?.seat === index).map((p) => p.sitting.spot);
+    if (taken.length > 1) return;
+    const spot = taken.length ? 1 - taken[0] : 0;
+    best = { d, seat: index, spot, ...seatSpot(seat, spot) };
+  });
+  return best;
+}
+
 function spotOf(state, id) {
   const [kind, index] = id.split(':');
   if (kind === 'fire') return FIRE;
@@ -251,7 +266,13 @@ function applyAction(state, playerId, action, events) {
   }
   if (player.down) return;
 
-  if (action.type === 'move') {
+  if (action.type === 'sit') {
+    if (player.sitting) return void (player.sitting = null);
+    const seat = seatNear(state, player);
+    player.sitting = seat ? { seat: seat.seat, spot: seat.spot } : { seat: -1, spot: 0 };
+    if (seat) Object.assign(player, { x: seat.x, z: seat.z, yaw: seat.yaw });
+    events.push({ type: 'sit', player: player.id });
+  } else if (action.type === 'move') {
     // One move is one tick of walking. The budget lets late messages catch up, but not cheat.
     if (player.moveBudget < 1) return;
     player.moveBudget--;
@@ -262,6 +283,8 @@ function applyAction(state, playerId, action, events) {
       x /= length;
       z /= length;
     }
+    if (player.sitting && !x && !z) return; // looking around does not end a rest
+    player.sitting = null;
     // `yaw` is where the camera looks, which steers. `face` is where the body points, if different.
     const heading = clean(action.yaw);
     player.yaw = Number.isFinite(action.face) ? action.face : heading;
@@ -440,7 +463,7 @@ function burnFire(state, gust, events) {
 function updateWarmth(state, p, events) {
   const w = S.warmth;
   if (nearFire(state, p)) {
-    p.warmth += w.gainByFire * Math.min(1, 0.3 + state.fire.fuel * 0.7) * TICK;
+    p.warmth += (p.sitting ? w.sittingGain : 1) * w.gainByFire * Math.min(1, 0.3 + state.fire.fuel * 0.7) * TICK;
   } else if (state.phase === 'storm') {
     p.warmth -= w.lossInStorm * (p.fed ? w.fedLossFactor : 1) * TICK;
   }
@@ -448,6 +471,7 @@ function updateWarmth(state, p, events) {
   if (p.warmth > 0) return;
   dropHands(state, p, []);
   p.down = true;
+  p.sitting = null;
   p.downLeft = S.rescue.timeToReach;
   p.use = null;
   events.push({ type: 'down', player: p.id });

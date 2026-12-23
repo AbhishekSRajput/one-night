@@ -13,6 +13,17 @@ export const POSTS = [
   { x: ROOF_HALF, z: ROOF_HALF },
 ];
 
+// Driftwood logs to sit on. `yaw` is the view, and two people fit on each.
+export const SEATS = [
+  { x: -5, z: 10.6, yaw: Math.PI }, // out to sea
+  { x: 0, z: 2.15, yaw: 0 }, // by the fire
+  { x: 14, z: 11.4, yaw: Math.PI - 0.45 }, // towards the sunset
+];
+export const seatSpot = (seat, i) => {
+  const side = i ? 0.46 : -0.46;
+  return { x: seat.x + Math.cos(seat.yaw) * side, z: seat.z - Math.sin(seat.yaw) * side, yaw: seat.yaw };
+};
+
 export const LAND = { x: 0, z: -4, radius: 44 };
 export const shoreAt = (x) => 14 + (x / LAND.radius) ** 2 * 14;
 
@@ -59,6 +70,7 @@ export const COLLIDERS = [
   ...TREES.map((t) => ({ ...t, radius: 0.4 })),
   ...PALMS.map((t) => ({ ...t, radius: 0.35 })),
   ...ROCKS,
+  ...SEATS.flatMap((s) => [-0.75, 0, 0.75].map((a) => ({ x: s.x + Math.cos(s.yaw) * a, z: s.z - Math.sin(s.yaw) * a, radius: 0.24 }))),
 ];
 
 /** Keeps a circle on land and outside every obstacle. Changes `p` in place. */

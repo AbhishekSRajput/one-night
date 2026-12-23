@@ -39,16 +39,22 @@ export class Bot {
     let last = { x: this.me.x, z: this.me.z };
     let ticks = 0;
     let dodge = 0;
+    let side = 1;
+    let tries = 0;
     while (dist(this.me, spot) > stop) {
       if (giveUp()) return false;
       if (++ticks % 15 === 0) {
-        if (dist(this.me, last) < 0.4) dodge = 25;
+        if (dodge <= 0 && dist(this.me, last) < 0.4) {
+          // Walk around whatever is in the way, further each time, trying the other side too.
+          dodge = 25 + 15 * tries++;
+          side = tries % 3 === 0 ? -side : side;
+        }
         last = { x: this.me.x, z: this.me.z };
       }
       let yaw = Math.atan2(-(spot.x - this.me.x), -(spot.z - this.me.z));
       if (dodge > 0) {
         dodge--;
-        yaw += 1.3;
+        yaw += 1.45 * side;
       }
       yield [{ type: 'move', x: 0, z: 1, run: true, yaw }];
       if (ticks > 60 * 40) return false;
@@ -118,7 +124,7 @@ export class Bot {
     }
     if (!this.tends) while (true) yield [];
     yield* this.goTo(FIRE);
-    while (this.state.time < S.dayLength - 6) yield [];
+    while (this.state.time < S.dayLength - 30) yield []; // light the fire as it gets dark
     while (true) {
       const fallen = this.state.players.find((p) => p.down && p.id !== this.id);
       if (fallen && !this.me.down) yield* this.rescue(fallen);
