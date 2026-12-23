@@ -1,6 +1,6 @@
 # One Night
 
-![An evening in the cove](docs/pictures/stage-1.jpg)
+![An evening in the cove](docs/pictures/stage-3.jpg)
 
 A small, calm co-op game for the browser. You and a friend spend an evening in a quiet cove, with a fire to look after and nowhere else to be. Nothing can be won or lost. Stay as long as you like.
 
@@ -31,7 +31,12 @@ Mouse to look, WASD to walk, Shift to run with empty hands, hold E to use things
 | `src/nature` | Sun, sky, weather, waves and ground as tested calculations, the same for both players. |
 | `src/look` | Drawing all of that with Three.js. |
 | `src` | Drawing, sound, controls, and hiding network lag. |
+| `tools` | Downloads the original scans and makes the small versions in `public/scans`. |
 | `server` | Rooms for two players. The server runs the real game. |
 | `test` | Tests, and bots that spend whole nights in the cove. |
 
 `npm test` runs the tests.
+
+## Thanks
+
+The rocks, trees, plants and ground are scans from [Poly Haven](https://polyhaven.com), given to everyone under CC0. They are listed in [ASSETS.md](ASSETS.md).

@@ -10,7 +10,7 @@ You and a friend spend one evening and one stormy night in a quiet cove, with a 
 
 The grey-block game works, solo and online, and is live at https://one-night.codecube99.workers.dev. It looked generic and played like a race against the clock. This plan changes both.
 
-**Stage 1 is done.** Abhishek played it and wanted to stay. **Stage 2 is built** and waiting for him to play it. Pictures: [before](docs/pictures/before.jpg), [Stage 1](docs/pictures/stage-1.jpg), [Stage 2](docs/pictures/stage-2.jpg). The live site still has the old look until he approves publishing.
+**Stages 1 and 2 are done. Stage 3 is built** and waiting for Abhishek to play it. Pictures: [before](docs/pictures/before.jpg), [Stage 1](docs/pictures/stage-1.jpg), [Stage 2](docs/pictures/stage-2.jpg), [Stage 3](docs/pictures/stage-3.jpg). The live site still has the old look until he approves publishing.
 
 ## What makes it calm
 
@@ -33,7 +33,7 @@ Each stage ends with something to play. Abhishek plays it and says yes before th
 ### Stage 1. A place to sit (done)
 The biggest change for the least risk, and nothing to download. It also got a few things early, because the old ones looked out of place: flickering flames, embers and sparks, weathered rocks, conifers, driftwood, and jointed figures. They are made in code, and later stages replace or improve them.
 
-Measured on the M1 at full HD: 7 ms a frame on the beach and 10 ms in the storm, where 60 frames a second allows 16.7. Slower computers get fewer pixels automatically. The page is ready about 1.3 seconds after opening on this Mac.
+The frame times first noted here were measured wrongly and were too good. See Stage 3 for real ones.
 - A real sky: sun, colour and haze worked out from the time of day, drifting clouds, then moon and stars
 - A real sea: moving waves, reflections of the sky, sun glitter, foam running up the sand
 - Natural ground in place of the flat plane: dunes, a sloping beach, uneven forest floor
@@ -43,19 +43,21 @@ Measured on the M1 at full HD: 7 ms a frame on the beach and 10 ms in the storm,
 **Tests first:** the sun sets where and when it should; sky brightness and colour follow the time of day with no jumps; both players see the same waves, clouds and light; feet meet the ground everywhere and every item is reachable; sitting works, warms you by the fire, and ends when you move; the evening lasts as long as planned.
 **You decide:** sit on the beach at golden hour for two minutes. Do you want to stay?
 
-### Stage 2. A calm game (built, waiting for Abhishek)
+### Stage 2. A calm game (done)
 - Everything in the table above: no score, no losing, no countdowns, a clear screen
 - Weather that comes and goes gradually, and days that follow each other
 
 **Tests first:** no path through the game ends in failure; morning always comes; cold slows you but never stops you; nothing on screen counts down.
 **You decide:** play a whole night with a friend. Did anything make you hurry?
 
-### Stage 3. The land
+### Stage 3. The land (built, waiting for Abhishek)
 - Scanned cliffs, sea rocks, trees, driftwood, grass, ferns and moss in place of the blocks
 - Sand, forest floor and rock surfaces that blend into each other, darker where the sea wets them
 - Wind moving through the trees and grass
 
 **Tests first:** every asset is listed with its source and licence; nothing goes over the size limits; everything you can walk into matches what you see; distant trees use simpler versions.
+Real frame rates in Chrome on the M1, in a large window (about 1700 by 930): 60 a second on the beach, at the camp and under the stars, 56 in the storm and 55 in the forest. Everything is ready about 1.5 seconds after opening on this Mac.
+
 **You decide:** walk around for five minutes. Is there a view you would take a photo of?
 
 ### Stage 4. Fire, rain and storm
@@ -101,7 +103,8 @@ Before and after pictures from the same fixed viewpoints go with each stage, so 
 ## Limits
 
 - **Speed:** a steady 60 frames a second at 1080p on Abhishek's M1 Mac, plugged in. If a stage misses that, the fix comes before the next stage: fewer pixels scaled up cleverly, simpler distant scenery, or a lighter effect.
-- **Download:** you can start within about 25 MB, and the whole game stays under about 80 MB.
+- **Download:** the whole game stays under 60 MB. It is 33 MB now. You can start before the scans arrive, and the simpler scenery stays if they never do.
+- **Measuring:** only a visible Chrome window or the graphics chip's own clock can be trusted. Timing from outside missed most of the work.
 - **Honest expectation:** this will look like a good nature game in a browser. It will not match Unreal Engine on a gaming PC, and the M1 is a real limit. Stage 1 will show how far it can go before any large downloads.
 
 ## Assets
@@ -115,9 +118,9 @@ Only CC0 (public domain) files, because the repository is public. Licences check
 | [MakeHuman](https://static.makehumancommunity.org/about/license.html) core assets | People | CC0. Extra clothes and hair need checking one by one |
 | [Quaternius Universal Animation Library](https://quaternius.com/packs/universalanimationlibrary.html), free version | Movement | CC0 |
 
-- Stage 3 needs about 750 MB of originals from Poly Haven. They stay on the Mac, outside the repository, and are cut down to fit the limits above. **Ask Abhishek before downloading.**
+- The originals are 560 MB. They stay on the Mac in `../scans`, outside the repository. `node tools/fetch-assets.js ../scans` downloads and checks them, and `node tools/prepare-assets.js ../scans` makes the small versions.
 - Poly Haven has no palm trees, so the cove becomes a rocky northern shore with wind-shaped trees. The roof uses branches in place of palm fronds.
-- Every file is listed in `ASSETS.md` with its source and licence.
+- Every file is listed in [ASSETS.md](ASSETS.md) with its source and licence, and a test checks it.
 
 ## How it works underneath
 
