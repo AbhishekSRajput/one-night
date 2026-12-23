@@ -8,9 +8,11 @@ You and a friend spend one evening and one stormy night in a quiet cove, with a 
 
 ## Where it stands
 
-The grey-block game is finished: solo and online co-op, in third person, live at https://one-night.codecube99.workers.dev. It works, but it looks generic and plays like a race against the clock. This plan changes both.
+The grey-block game works, solo and online, and is live at https://one-night.codecube99.workers.dev. It looked generic and played like a race against the clock. This plan changes both.
 
-Already done for the new direction: **the fire burns slowly.** With two players a log used to last 4 seconds in the storm. It now lasts 36 seconds, or 70 under a finished roof, and a full fire can be left alone for a minute and a half. Ignoring a gust no longer costs you the night.
+**Stage 1 is built** and waiting for Abhishek to play it. Pictures: [before](docs/pictures/before.jpg), [after](docs/pictures/stage-1.jpg). The live site still has the old look until he approves publishing.
+
+The fire is calm too. With two players a log used to last 4 seconds in the storm. It now lasts about a minute and a half, or two and a half under a finished roof.
 
 ## What makes it calm
 
@@ -32,8 +34,10 @@ These are Claude's proposals from the direction above. Abhishek can change any o
 
 Each stage ends with something to play. Abhishek plays it and says yes before the next one starts.
 
-### Stage 1. A place to sit
-The biggest change for the least risk, and nothing to download.
+### Stage 1. A place to sit (built, waiting for Abhishek)
+The biggest change for the least risk, and nothing to download. It also got a few things early, because the old ones looked out of place: flickering flames, embers and sparks, weathered rocks, conifers, driftwood, and jointed figures. They are made in code, and later stages replace or improve them.
+
+Measured on the M1 at full HD: 7 ms a frame on the beach and 10 ms in the storm, where 60 frames a second allows 16.7. Slower computers get fewer pixels automatically. The page is ready about 1.3 seconds after opening on this Mac.
 - A real sky: sun, colour and haze worked out from the time of day, drifting clouds, then moon and stars
 - A real sea: moving waves, reflections of the sky, sun glitter, foam running up the sand
 - Natural ground in place of the flat plane: dunes, a sloping beach, uneven forest floor

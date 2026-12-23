@@ -3,6 +3,7 @@ const PI = Math.PI;
 export const VIEWPOINTS = {
   'beach-afternoon': { time: 60, x: -9, y: 1.7, z: 7, yaw: PI + 0.35, pitch: -0.06 },
   'beach-golden': { time: 520, x: 3, y: 1.6, z: 8, yaw: PI + 0.42, pitch: -0.03 },
+  'sitting-down': { time: 560, x: -3.4, y: 1.45, z: 4.9, yaw: PI + 0.06, pitch: -0.02, fov: 44 },
   'beach-sunset': { time: 690, x: -5, y: 1.5, z: 7.4, yaw: PI + 0.5, pitch: -0.02 },
   'camp-golden': { time: 480, x: 9, y: 1.9, z: 11, yaw: 0.72, pitch: -0.05, fire: 3 },
   'forest-afternoon': { time: 200, x: 4, y: 1.7, z: -9, yaw: 0.25, pitch: 0.04 },
