@@ -24,6 +24,12 @@ export const seatSpot = (seat, i) => {
   return { x: seat.x + Math.cos(seat.yaw) * side, z: seat.z - Math.sin(seat.yaw) * side, yaw: seat.yaw };
 };
 
+// Old trunks the sea has left high on the beach.
+export const WRECKS = [
+  { x: -15.5, z: 9.6, turn: 0.35, long: 4.6 },
+  { x: 22.5, z: 11.2, turn: -0.5, long: 4 },
+];
+
 export const LAND = { x: 0, z: -4, radius: 44 };
 export const shoreAt = (x) => 14 + (x / LAND.radius) ** 2 * 14;
 
@@ -53,10 +59,10 @@ export function onLand(p, margin = 0) {
 export const TREES = (() => {
   const holder = { rng: 20261223 };
   const trees = [];
-  while (trees.length < 48) {
+  while (trees.length < 82) {
     const p = { x: between(holder, -42, 42), z: between(holder, -46, -11) };
     if (!onLand(p, 1.5) || !far(p, FIRE, 13)) continue;
-    if (!trees.every((t) => far(p, t, 3.4)) || !ROCKS.every((r) => far(p, r, r.radius + 1.5))) continue;
+    if (!trees.every((t) => far(p, t, 2.9)) || !ROCKS.every((r) => far(p, r, r.radius + 1.5))) continue;
     if (!PALMS.every((t) => far(p, t, 3))) continue;
     trees.push(p);
   }
@@ -68,8 +74,9 @@ export const COLLIDERS = [
   { x: PILE.x, z: PILE.z, radius: PILE.radius },
   ...POSTS.map((p) => ({ ...p, radius: 0.14 })),
   ...TREES.map((t) => ({ ...t, radius: 0.4 })),
-  ...PALMS.map((t) => ({ ...t, radius: 0.35 })),
+  ...PALMS.map((t) => ({ ...t, radius: 0.65 })), // broad, twisted trunks
   ...ROCKS,
+  ...WRECKS.flatMap((w) => [-0.38, -0.19, 0, 0.19, 0.38].map((a) => ({ x: w.x + Math.cos(w.turn) * a * w.long, z: w.z - Math.sin(w.turn) * a * w.long, radius: 0.42 }))),
   ...SEATS.flatMap((s) => [-0.75, 0, 0.75].map((a) => ({ x: s.x + Math.cos(s.yaw) * a, z: s.z - Math.sin(s.yaw) * a, radius: 0.24 }))),
 ];
 

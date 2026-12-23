@@ -17,6 +17,11 @@ import { Quality, sharpest } from './look/quality.js';
 import { relief } from './look/relief.js';
 import { Sky } from './look/sky.js';
 import { Stones } from './look/stones.js';
+import { Crowd } from './look/crowd.js';
+import { FarTrees } from './look/far-trees.js';
+import { Scans } from './look/scans.js';
+import { CLIFFS, FERNS, GRASS, SHRUBS, STONES, TIMBER, TREE_LEVELS, WOODS } from './nature/scenery.js';
+import { SHAPES } from './nature/shapes.js';
 
 const CAMP = heightAt(FIRE.x, FIRE.z);
 const ROOF_Y = 3.1; // above the camp's ground
@@ -77,7 +82,8 @@ export class View {
     await this.renderer.init();
     // Cold drains the colour from things, very gently.
     this.chill = uniform(0);
-    const seen = pass(this.scene, this.camera).getTextureNode('output');
+    this.scenePass = pass(this.scene, this.camera);
+    const seen = this.scenePass.getTextureNode('output');
     this.bloom = bloom(seen, 0.16, 0.55, 1);
     const corner = screenUV.sub(0.5).length();
     const lit = seen.rgb.add(this.bloom.rgb).mul(mix(1, 0.82, smoothstep(0.42, 0.85, corner)));
@@ -103,7 +109,9 @@ export class View {
   buildCove() {
     const { scene } = this;
     this.sky = new Sky(scene);
-    const heights = heightPicture();
+    const heights = (this.heights = heightPicture());
+    this.scans = new Scans();
+    this.crowds = [];
     this.ground = new Ground(scene, this.sky, heights);
     this.sea = new Sea(scene, this.sky, heights, this.ground);
     this.stones = new Stones(scene, this.ground, this.sky.noise);
@@ -130,13 +138,152 @@ export class View {
     this.materials.thatch.colorNode = mix(vec3(0.018, 0.024, 0.01), vec3(0.13, 0.13, 0.055), smoothstep(0.3, 0.7, lay.a.mul(0.55).add(lay.g.mul(0.45))));
     this.materials.thatch.normalNode = relief(lay.a.mul(0.05).add(lay.g.mul(0.004)));
 
-    SEATS.forEach((seat, n) => {
+    this.seats = SEATS.map((seat, n) => {
       const log = new THREE.Mesh(driftwood(2.6, 0.25, n + 1), this.materials.silver);
       log.position.set(seat.x, heightAt(seat.x, seat.z) + 0.17, seat.z);
       log.rotation.y = seat.yaw;
       log.castShadow = log.receiveShadow = true;
       scene.add(log);
+      return log;
     });
+  }
+
+  /**
+   * Replaces what was drawn by code with scanned stone, wood, leaves and ground.
+   * The game can be played before this finishes, and still works if it never does.
+   */
+  async dress() {
+    const { scans, scene, sky } = this;
+    const marks = [['start', performance.now()]];
+    const mark = (name) => marks.push([name, performance.now()]);
+    const light = { key: sky.u.key, keyColour: sky.u.keyColour };
+    const stoneNames = ['moss-stone-1', 'moss-stone-2', 'boulder', 'shore-rock', 'land-rock'];
+    const names = [...stoneNames, 'cliff-1', 'cliff-2', 'trunk-1', 'trunk-2', 'branches', 'debris', 'fir-wood', 'fir-twigs', 'shore-tree-1', 'shore-tree-2', 'shore-tree-3', 'shore-tree-leaves', 'shore-tree-twigs', 'grass-green', 'grass-dry', 'fern', 'shrub', 'ground-sand', 'ground-forest', 'ground-leaves', 'ground-rock', 'ground-bark'];
+    const [surfaces] = await Promise.all([
+      Promise.all(names.map((n) => scans.surface(n))).then((all) => Object.fromEntries(all.map((s, i) => [names[i], s]))),
+      ...['stones', 'cliffs', 'timber', 'trees', 'plants'].map((g) => scans.group(g)),
+    ]);
+    mark('loaded');
+    const s = surfaces;
+    const solid = {
+      rock_moss_set_01: scans.solid(s['moss-stone-1'], { grey: 0.55, tint: [1.5, 1.5, 1.48] }),
+      rock_moss_set_02: scans.solid(s['moss-stone-2'], { grey: 0.3, tint: [1.45, 1.45, 1.42] }),
+      boulder_01: scans.solid(s.boulder, { grey: 0.85, tint: [1.5, 1.5, 1.48] }),
+      coastal_cliff_02: scans.solid(s['cliff-1'], { grey: 0.25, tint: [1.45, 1.45, 1.42], relief: 0.6 }),
+      coastal_cliff_04: scans.solid(s['cliff-2'], { grey: 0.55, tint: [1.45, 1.45, 1.42], relief: 0.6 }),
+      dead_tree_trunk: scans.solid(s['trunk-1'], { grey: 0.45, tint: [2.1, 2.02, 1.9], damp: false }),
+      dead_tree_trunk_02: scans.solid(s['trunk-2'], { grey: 0.25, tint: [1.2, 1.18, 1.12], damp: false }),
+      dry_branches_medium_01: scans.solid(s.branches, { damp: false }),
+      bark_debris_01: scans.solid(s.debris, { damp: false }),
+      fir_sapling_medium_branches: scans.solid(s['fir-wood'], { damp: false }),
+      island_tree_01: scans.solid(s['shore-tree-1'], { damp: false }),
+      island_tree_02: scans.solid(s['shore-tree-2'], { damp: false }),
+      island_tree_03: scans.solid(s['shore-tree-3'], { damp: false }),
+    };
+    for (const n of [1, 2, 3]) solid[`island_tree_0${n}_branches`] = scans.solid(s['shore-tree-twigs'], { damp: false });
+    const FIR = [0.92, 0.98, 0.86];
+    const OAK = [0.72, 0.78, 0.6];
+    const leaf = (surface, options) => scans.leaf(surface, { ...light, ...options });
+    const leaves = new Map();
+    const leafFor = (shape, name) => {
+      const tall = SHAPES[shape].size[1];
+      const key = `${name}:${tall.toFixed(1)}`;
+      if (!leaves.has(key)) {
+        const [surface, options] = /^fir/.test(name) ? [s['fir-twigs'], { tint: FIR, sway: 1 }]
+          : /leaves/.test(name) ? [s['shore-tree-leaves'], { tint: OAK, sway: 0.8 }]
+          : name === 'fern_02' ? [s.fern, { tint: [0.62, 0.72, 0.5], sway: 0.16, round: 0.35 }]
+          : name === 'shrub_02' ? [s.shrub, { tint: [0.8, 0.82, 0.68], sway: 0.3, round: 0.4 }]
+          : name === 'grass_medium_02' ? [s['grass-dry'], { tint: [1.3, 1.2, 0.9], sway: 0.22, round: 0.85 }]
+          : [s['grass-green'], { tint: [1.05, 1.08, 0.72], sway: 0.2, round: 0.85 }];
+        leaves.set(key, leaf(surface, { tall, ...options }));
+      }
+      return leaves.get(key);
+    };
+    // Parts of trees that are wood move with the leaves they carry.
+    const swayingWood = new Map();
+    const looks = (shape, level) => scans.parts(shape, level).map(({ geometry, name }) => {
+      if (/twigs|leaves|^fern|^shrub|^grass/.test(name)) return { geometry, material: leafFor(shape, name) };
+      if (!/^(fir|shore_tree)/.test(shape)) return { geometry, material: solid[name] };
+      const key = `${name}:${shape}`;
+      if (!swayingWood.has(key)) {
+        const m = solid[name].clone();
+        Object.assign(m, { colorNode: solid[name].colorNode, normalNode: solid[name].normalNode, roughnessNode: solid[name].roughnessNode });
+        m.positionNode = scans.swaying(uniform(SHAPES[shape].size[1]), uniform(/^fir/.test(shape) ? 1 : 0.8));
+        swayingWood.set(key, m);
+      }
+      return { geometry, material: swayingWood.get(key) };
+    });
+
+    const fresh = new THREE.Group();
+    const none = () => [];
+    const stones = new Crowd(fresh, STONES, [26, 400], looks, { shadows: 2 });
+    const timber = new Crowd(fresh, TIMBER, [16, 70], looks, { shadows: 2 });
+    const woods = new Crowd(fresh, WOODS, TREE_LEVELS, (shape, level) => (level < 2 ? looks(shape, level) : none()), { shadows: 2 });
+    const grass = new Crowd(fresh, GRASS, [6, 27], looks, { shadows: 0 });
+    const ferns = new Crowd(fresh, FERNS, [12, 40], looks, { shadows: 1 });
+    const shrubs = new Crowd(fresh, SHRUBS, [14, 60], looks, { shadows: 1 });
+    for (const c of CLIFFS) {
+      for (const { geometry, name } of scans.parts(c.shape, 0)) {
+        const mesh = new THREE.Mesh(geometry, solid[name]);
+        mesh.scale.setScalar(c.scale);
+        mesh.rotation.y = c.turn;
+        mesh.position.set(c.x, Math.min(...c.footprint.map((f) => heightAt(f.x, f.z))) - c.sink, c.z);
+        mesh.castShadow = mesh.receiveShadow = true;
+        fresh.add(mesh);
+      }
+    }
+    mark('placed');
+    const kinds = new Map([...new Set(WOODS.map((w) => w.shape))].map((shape) => {
+      const size = { across: Math.hypot(SHAPES[shape].size[0], SHAPES[shape].size[2]) / 2 * 1.02, tall: SHAPES[shape].size[1] * 1.01 };
+      const picture = { fir_sapling_medium_twigs: 'fir-twigs', fir_sapling_medium_branches: 'fir-wood' };
+      const parts = scans.parts(shape, 1).map(({ geometry, name }) => ({
+        geometry,
+        leafy: /twigs|leaves/.test(name),
+        colour: s[picture[name] ?? (/leaves/.test(name) ? 'shore-tree-leaves' : /branches/.test(name) ? 'shore-tree-twigs' : `shore-tree-${shape.at(-1)}`)].colour,
+      }));
+      return [shape, { parts, size, tint: shape.startsWith('fir') ? FIR : OAK }];
+    }));
+    const far = new FarTrees(fresh, this.renderer, woods.members, kinds, scans);
+    woods.onSorted = () => far.update(2);
+    mark('distant trees');
+
+    // The camp: driftwood seats, firewood and branches.
+    const log = scans.parts('trunk', 0)[0].geometry;
+    this.seats.forEach((seat, n) => {
+      seat.geometry = log;
+      seat.material = solid.dead_tree_trunk;
+      seat.scale.set(0.92, 1.62, 1.62);
+      seat.position.y = heightAt(seat.position.x, seat.position.z) - 0.02;
+      seat.rotation.y += n % 2 ? Math.PI : 0;
+    });
+    const stick = scans.parts('trunk', 1)[0].geometry;
+    this.scanned = {
+      log: { geometry: stick, material: solid.dead_tree_trunk, scale: [0.44, 0.75, 0.75] },
+      frond: ['branch_a', 'branch_b', 'branch_c'].map((n) => ({ geometry: scans.parts(n, 0)[0].geometry, material: solid.dry_branches_medium_01 })),
+    };
+    this.ground.dress({ sand: s['ground-sand'], forest: s['ground-forest'], leaves: s['ground-leaves'], rock: s['ground-rock'] }, scans, sky, this.heights);
+    const bark = scans.solid(s['ground-bark'], { damp: false, grey: 0.35, tint: [1.9, 1.8, 1.65] });
+    this.dressCamp(bark);
+
+    this.crowds = [stones, timber, woods, grass, ferns, shrubs];
+    for (const c of this.crowds) c.update(this.camera.position);
+    scene.add(fresh);
+    // Get everything ready before it is first drawn, so the game never freezes to prepare it.
+    this.busy = true;
+    await this.scenePass.compileAsync(this.renderer).catch(() => {});
+    this.busy = false;
+    mark('prepared');
+    this.took = marks.slice(1).map(([name, t], i) => `${name} ${Math.round(t - marks[i][1])}`);
+    this.stones.hide();
+    this.plants.hide();
+    for (const mesh of this.items.values()) scene.remove(mesh); // made again from scans next frame
+    this.items.clear();
+    this.dressed = true;
+  }
+
+  /** Bark on everything the shelter and woodpile are built from. */
+  dressCamp(bark) {
+    for (const mesh of [...this.posts, ...this.beams, ...this.pileLogs, ...this.fireLogs]) mesh.material = bark;
   }
 
   buildCamp() {
@@ -149,6 +296,7 @@ export class View {
       m.castShadow = m.receiveShadow = true;
       return m;
     };
+    this.beams = [];
     this.posts = POSTS.map((p) => {
       const post = round(0.1, ROOF_Y, materials.wood);
       post.position.set(p.x, ROOF_Y / 2, p.z);
@@ -162,6 +310,7 @@ export class View {
       const b = round(0.07, ROOF_HALF * 2 + 0.5, materials.wood);
       b.rotation.x = Math.PI / 2;
       b.position.set(s * ROOF_HALF, ROOF_Y + 0.1, 0);
+      this.beams.push(a, b);
       scene.add(a, b);
     }
     this.panels = POSTS.map((p) => {
@@ -260,6 +409,10 @@ export class View {
     const light = this.sky.update(this.renderer, state.time, this.standing ?? this.scene.position, this.camera);
     this.sea.update(state.time);
     this.plants.update(state.time, light.wind);
+    this.scans.clock.value = state.time;
+    this.scans.wind.value = light.wind;
+    this.scans.wetness.value += (Math.min(1, light.rain * 1.4) - this.scans.wetness.value) * (1 - Math.exp(-dt * (light.rain > 0.05 ? 0.05 : 0.012)));
+    this.scans.seaLevel.value = this.sea.level.value;
     this.ground.seaLevel.value = this.sea.level.value;
     this.updateItems(state, target);
     this.updateFire(state, gust, seconds);
@@ -267,6 +420,7 @@ export class View {
     this.placeCamera(this.standing, look, me, dt, seconds);
     if (this.fixed) this.useViewpoint(this.fixed);
     this.sky.dome.position.copy(this.camera.position);
+    for (const c of this.crowds) c.update(this.camera.position);
     this.updateWeather(state, gust, dt, light);
     if (this.chill) this.chill.value += (Math.min(1, Math.max(0, (38 - me.warmth) / 38)) - this.chill.value) * (1 - Math.exp(-dt * 0.8));
     const carrying = me.hands.kind === 'frond';
@@ -293,6 +447,10 @@ export class View {
   }
 
   render() {
+    // Shadows move slowly, so they are drawn every second frame.
+    this.count = (this.count ?? 0) + 1;
+    this.sky.sunLight.shadow.autoUpdate = false;
+    this.sky.sunLight.shadow.needsUpdate = this.sky.turnCount % 2 === 1 || this.count < 4; // on the frames without clouds
     this.bloom.threshold.value = 1.15 / this.renderer.toneMappingExposure;
     this.pipeline.render();
   }
@@ -320,6 +478,20 @@ export class View {
   }
 
   itemShape(kind) {
+    if (this.scanned && kind !== 'mussel') {
+      const group = new THREE.Group();
+      const add = ({ geometry, material, scale = [1, 1, 1] }, x, z, turn) => {
+        const m = new THREE.Mesh(geometry, material);
+        m.scale.set(...scale);
+        m.position.set(x, 0.01, z);
+        m.rotation.y = turn;
+        m.castShadow = m.receiveShadow = true;
+        group.add(m);
+      };
+      if (kind === 'log') add(this.scanned.log, 0, 0, 0);
+      else for (let i = 0; i < 6; i++) add(this.scanned.frond[i % 3], Math.cos(i * 2.2) * 0.1, Math.sin(i * 2.2) * 0.1, i * 0.35 - 0.8);
+      return group;
+    }
     this.shapes ??= {
       log: driftwood(1.35, 0.11, 3).translate(0, 0.07, 0),
       mussel: new THREE.SphereGeometry(0.075, 10, 8).scale(1, 0.55, 0.6),

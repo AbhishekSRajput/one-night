@@ -1,11 +1,13 @@
 // Development only: takes the fixed pictures and times how long a frame really costs.
+import { GPUTimer } from 'three/webgpu';
 import { LocalSession } from './session.js';
 import { VIEWPOINTS } from './viewpoints.js';
 
 const SIZE = [1600, 900];
+let timer = null;
 
 export async function takePicture(view, name, { frames = 0, ratio = 1, save = true, people = true } = {}) {
-  while (!view.pipeline) await new Promise((r) => setTimeout(r, 100));
+  while (!view.pipeline || !(view.dressed || view.plainOnly)) await new Promise((r) => setTimeout(r, 100));
   await new Promise((r) => setTimeout(r, 200));
   const spot = VIEWPOINTS[name];
   const session = new LocalSession({ seed: 12 });
@@ -40,15 +42,19 @@ export async function takePicture(view, name, { frames = 0, ratio = 1, save = tr
   let cost = null;
   if (frames && queue) {
     await queue.onSubmittedWorkDone();
-    const from = performance.now();
-    let cpu = 0;
+    // The graphics chip's own clock. Anything measured from outside includes other programs.
+    timer ??= new GPUTimer(renderer);
+    const each = [];
+    let cpu = Infinity;
     for (let i = 0; i < frames; i++) {
+      timer.begin();
       const t = performance.now();
       draw();
-      cpu += performance.now() - t;
-      await queue.onSubmittedWorkDone();
+      cpu = Math.min(cpu, performance.now() - t);
+      each.push((await timer.end())?.delta ?? NaN);
     }
-    cost = { frame: +((performance.now() - from) / frames).toFixed(1), cpu: +(cpu / frames).toFixed(1) };
+    each.sort((a, b) => a - b);
+    cost = { gpu: +each[each.length >> 1].toFixed(1), best: +each[0].toFixed(1), cpu: +cpu.toFixed(1) };
   }
   if (save) {
     for (let i = 0; i < 2; i++) {

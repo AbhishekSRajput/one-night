@@ -1,7 +1,7 @@
 // The sky, its clouds, and the light it gives everything else.
 import * as THREE from 'three/webgpu';
 import {
-  Fn, Loop, If, acos, asin, cameraPosition, clamp, dot, exp, float, floor, fract, length, max, mix, normalize,
+  Fn, Loop, If, acos, asin, atan, cameraPosition, clamp, dot, exp, float, floor, fract, length, max, mix, normalize,
   output, positionWorld, pow, screenCoordinate, sin, smoothstep, sqrt, texture, texture3D, uniform, uv, vec2, vec3, vec4,
 } from 'three/tsl';
 import { skyRadiance, sunColour } from '../nature/atmosphere.js';
@@ -13,6 +13,7 @@ const HIGH = 64; // directions up from the horizon
 const ROWS_PER_FRAME = 2;
 const CLOUD_MAP = 896;
 const PI = Math.PI;
+const HAZE = 64; // directions round the horizon
 
 export class Sky {
   constructor(scene) {
@@ -27,6 +28,10 @@ export class Sky {
     this.pixels = new Uint16Array(WIDE * HIGH * 4).fill(THREE.DataUtils.toHalfFloat(1));
     this.table = new THREE.DataTexture(this.pixels, WIDE, HIGH, THREE.RGBAFormat, THREE.HalfFloatType);
     this.table.minFilter = this.table.magFilter = THREE.LinearFilter;
+    this.hazePixels = new Uint16Array(HAZE * 4).fill(THREE.DataUtils.toHalfFloat(1));
+    this.haze = new THREE.DataTexture(this.hazePixels, HAZE, 1, THREE.RGBAFormat, THREE.HalfFloatType);
+    this.haze.minFilter = this.haze.magFilter = THREE.LinearFilter;
+    this.haze.wrapS = THREE.RepeatWrapping;
     this.defineColours();
     this.buildClouds();
     this.buildDome(scene);
@@ -37,8 +42,9 @@ export class Sky {
       const far = length(away);
       const thick = float(0.0009).add(this.u.mist.mul(0.0115));
       const fade = float(1).sub(exp(far.negate().mul(thick)));
-      const level = normalize(vec3(away.x, max(away.y, far.mul(0.03)), away.z));
-      return vec4(mix(output.rgb, this.colourAt(level), fade), output.a);
+      // The haze all round the horizon is worked out once a frame and read from there.
+      const round = atan(away.x, away.z).div(PI * 2).add(0.5);
+      return vec4(mix(output.rgb, texture(this.haze, vec2(round, 0.5)).level(0).rgb, fade), output.a);
     })();
   }
 
@@ -150,6 +156,7 @@ export class Sky {
     material.colorNode = Fn(() => {
       const direction = normalize(positionWorld.sub(cameraPosition)).toVar();
       const colour = this.colourAt(direction).toVar();
+      If(u.stars.greaterThan(0.01), () => {
       // Stars: at most one in each small cell of the sky, many faint and a few bright.
       const starsAt = (cells, rarity, power) => {
         const grid = direction.mul(cells);
@@ -172,6 +179,7 @@ export class Sky {
       const heaven = starsAt(118, 0.93, 0.62).add(starsAt(235, 0.95, 0.2)).add(starsAt(330, float(0.99).sub(band.mul(0.12)), 0.11))
         .add(vec3(0.0105, 0.0115, 0.0155).mul(max(band.sub(heart), 0)));
       colour.addAssign(heaven.mul(u.stars).mul(washed).mul(smoothstep(0.0, 0.3, direction.y)));
+      });
       // The moon, with its darker seas.
       const toMoon = dot(direction, u.moon);
       const disc = smoothstep(0.99993, 0.99996, toMoon);
@@ -236,16 +244,41 @@ export class Sky {
     const jumped = before === undefined || Math.abs(time - before) > 2;
     this.refresh(jumped ? HIGH : ROWS_PER_FRAME);
     const target = renderer.getRenderTarget();
+    this.refreshHaze(l);
+    // Clouds drift slowly, so every second frame is enough.
+    this.turnCount = (this.turnCount ?? 0) + 1;
+    if (!jumped && this.turnCount % 2) return l;
     const [old, fresh] = this.cloudTargets;
     this.cloudsBefore.value = old.texture;
     this.cloudsNow.value = fresh.texture;
     u.turn.value = (u.turn.value + 0.618034) % 1;
-    u.keep.value = jumped ? 0 : 0.93;
+    u.keep.value = jumped ? 0 : 0.9;
     renderer.setRenderTarget(fresh);
     this.cloudQuad.render(renderer);
     this.cloudTargets.reverse();
     renderer.setRenderTarget(target);
     return l;
+  }
+
+  /** The colour of the air near the horizon, all the way round. */
+  refreshHaze(l) {
+    const half = THREE.DataUtils;
+    const { sun, sky, overcast, night } = l;
+    const from = this.pixels;
+    const row = Math.round(Math.sqrt(0.02) * (HIGH - 1)); // a touch above the horizon
+    const sunRound = Math.atan2(sun.x, sun.z);
+    for (let i = 0; i < HAZE; i++) {
+      const round = ((i + 0.5) / HAZE - 0.5) * PI * 2;
+      const apart = Math.abs(Math.atan2(Math.sin(round - sunRound), Math.cos(round - sunRound)));
+      const at = (row * WIDE + Math.min(WIDE - 1, Math.round(Math.sqrt(apart / PI) * (WIDE - 1)))) * 4;
+      for (let k = 0; k < 3; k++) {
+        const clear = half.fromHalfFloat(from[at + k]);
+        const grey = sky[k] * 0.32 * 1.12;
+        const dark = [0.0032, 0.0056, 0.0125][k] * 2.1 * night * (1 - 0.6 * overcast);
+        this.hazePixels[i * 4 + k] = half.toHalfFloat(clear + (grey - clear) * overcast * 0.88 + dark);
+      }
+    }
+    this.haze.needsUpdate = true;
   }
 
   refresh(rows) {

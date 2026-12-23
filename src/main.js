@@ -276,6 +276,7 @@ try {
   const backend = await view.init();
   console.info(`One Night is drawing with ${backend}.`);
   view.renderer.setAnimationLoop(frame);
+  view.dress().catch((error) => console.warn('The scanned scenery could not be loaded, so the simpler one stays.', error));
 } catch (error) {
   console.error(error);
   showPanel('This browser cannot run the game', 'It needs WebGPU or WebGL 2. Try a current version of Chrome, Edge, Safari or Firefox.', [['Try again', () => location.reload()]]);

@@ -1,5 +1,5 @@
 // Keeps the game smooth by drawing fewer pixels when a computer cannot keep up.
-const MOST_PIXELS = 2.1e6; // about full HD
+const MOST_PIXELS = 1.85e6; // a little under full HD
 const LOWEST = 0.6;
 const WINDOW = 90; // frames to average over
 

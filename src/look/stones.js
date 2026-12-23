@@ -37,7 +37,12 @@ function stoneShape(seed) {
 }
 
 export class Stones {
+  hide() {
+    for (const m of this.meshes) m.visible = false;
+  }
+
   constructor(scene, ground, solid) {
+    this.meshes = [];
     const material = new THREE.MeshStandardNodeMaterial({ roughness: 0.9 });
     const p = positionWorld;
     // Solid noise runs through the rock, so it looks the same on every side.
@@ -80,6 +85,7 @@ export class Stones {
       });
       mesh.castShadow = mesh.receiveShadow = true;
       mesh.frustumCulled = false;
+      this.meshes.push(mesh);
       scene.add(mesh);
     });
     this.material = material;

@@ -102,7 +102,12 @@ function treeShape(seed, { tall = 11, reach = 2.5, bare = 0.14, whorls = 36, lea
 }
 
 export class Plants {
+  hide() {
+    for (const m of this.meshes) m.visible = false;
+  }
+
   constructor(scene, ground) {
+    this.meshes = [];
     this.wind = uniform(0.2);
     this.clock = uniform(0);
     const picture = boughPicture();
@@ -155,6 +160,7 @@ export class Plants {
         });
         mesh.castShadow = mesh.receiveShadow = true;
         mesh.frustumCulled = false;
+        this.meshes.push(mesh);
         scene.add(mesh);
       }
     });
