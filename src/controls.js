@@ -26,6 +26,7 @@ export class Controls {
     });
     addEventListener('mousemove', (e) => {
       if (!this.enabled || !(this.locked || e.buttons & 1)) return;
+      this.glide = null;
       this.yaw -= e.movementX * TURN;
       const [low, high] = this.thirdPerson ? [-1.1, 0.4] : [-1.3, 1.3];
       this.pitch = Math.max(low, Math.min(high, this.pitch - e.movementY * TURN));
@@ -63,6 +64,19 @@ export class Controls {
     this.enabled = false;
     this.keys.clear();
     if (this.locked) document.exitPointerLock();
+  }
+
+  /** Swings the camera gently round to a view, unless the mouse takes over. */
+  glideTo(yaw, pitch) {
+    this.glide = { yaw: this.yaw + Math.atan2(Math.sin(yaw - this.yaw), Math.cos(yaw - this.yaw)), pitch };
+  }
+
+  follow(seconds) {
+    if (!this.glide) return;
+    const t = 1 - Math.exp(-seconds * 1.8);
+    this.yaw += (this.glide.yaw - this.yaw) * t;
+    this.pitch += (this.glide.pitch - this.pitch) * t;
+    if (Math.abs(this.glide.yaw - this.yaw) < 0.002) this.glide = null;
   }
 
   /** Turns the body smoothly: towards what it is working on, or else the way it walks. */

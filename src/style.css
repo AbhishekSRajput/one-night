@@ -59,3 +59,7 @@ code { font-family: ui-monospace, monospace; color: var(--ink); }
 .third-person #prompt { top: 0; left: 0; width: max-content; max-width: 240px; text-align: left; }
 .third-person #prompt:not(:empty) { padding: 4px 12px; border-radius: 8px; background: #0b1218c4; }
 .third-person #prompt { translate: 26px -50%; } /* to the right, clear of the character */
+
+/* Sitting down to look at the view: everything on screen fades away. */
+#hud > * { transition: opacity 1.2s; }
+.resting #sky, .resting #me, .resting #camp, .resting #news, .resting #prompt { opacity: 0; transition: opacity 3s 1.5s; }

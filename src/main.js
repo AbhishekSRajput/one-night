@@ -1,4 +1,4 @@
-import { describeTarget, facingTarget } from './rules/game.js';
+import { describeTarget, facingTarget, seatNear } from './rules/game.js';
 import { SETTINGS as S } from './rules/settings.js';
 import { LocalSession } from './session.js';
 import { Connection } from './connection.js';
@@ -51,7 +51,7 @@ function showTitle() {
   showBackdrop();
   showPanel(
     'One Night',
-    'Three minutes of daylight, then a storm. Split up to gather wood, patch the shelter and find food, because you will not have time for everything. Then keep one fire alive together until sunrise.',
+    'A quiet evening in a cove, with rain on the way after dark. Gather some wood, light a fire, and sit down whenever you feel like it.',
     [
       ['Play with a friend', () => enterRoom()],
       ['Play alone', () => playAlone('full')],
@@ -212,6 +212,15 @@ $('copy').onclick = async () => {
   $('copy').textContent = 'Copied';
 };
 
+function sitDown() {
+  const seat = !session.player.sitting && seatNear(session.state, session.player);
+  session.send({ type: 'sit' });
+  if (!seat) return;
+  // Turn to the view the log looks out on.
+  controls.facing = seat.yaw;
+  controls.glideTo(seat.yaw, -0.03);
+}
+
 function pingKind() {
   const { state, player } = session;
   if (player.down || player.warmth < 35) return 'help';
@@ -234,6 +243,7 @@ function onKey(code, event) {
     // Only cancel what is still going. The server may be a moment behind on finished jobs.
     if (session.player.use) session.send({ type: 'release' });
   } else if (code === 'KeyG') session.send({ type: 'drop' });
+  else if (code === 'KeyC') sitDown();
   else if (code === 'KeyQ' && session.online) session.send({ type: 'ping', kind: pingKind() });
   else if (code === 'KeyV') view.thirdPerson = controls.thirdPerson = !view.thirdPerson;
   if (/^(Arrow|Space|Tab)/.test(code)) event?.preventDefault();
@@ -241,7 +251,7 @@ function onKey(code, event) {
 
 // --------------------------------------------------------------- every frame
 
-const HEIGHTS = { fire: 1.1, pile: 0.7, roof: 1.7, player: 0.7 }; // where prompts float
+const HEIGHTS = { seat: 0.8, fire: 1.1, pile: 0.7, roof: 1.7, player: 0.7 }; // where prompts float
 let last = performance.now();
 function frame(now) {
   const dt = Math.min(0.1, Math.max(0, now - last) / 1000);
@@ -258,7 +268,8 @@ function frame(now) {
       }
     }
     const { state, player } = session;
-    if (mode === 'playing') controls.turnBody(dt, player, player.use && describeTarget(state, player, player.use.target));
+    controls.follow(dt);
+    if (mode === 'playing' && !player.sitting) controls.turnBody(dt, player, player.use && describeTarget(state, player, player.use.target));
     const move = mode === 'playing' ? controls.move : { type: 'move', x: 0, z: 0, yaw: controls.yaw, face: controls.facing };
     for (const event of session.advance(dt, move)) {
       sound.event(event);
@@ -303,4 +314,13 @@ try {
 }
 
 // For testing from the browser console. Not included in the built game.
-if (import.meta.env.DEV) window.oneNight = { get session() { return session; }, get mode() { return mode; }, view, controls, sound, frame };
+if (import.meta.env.DEV) window.oneNight = {
+  /** Sets the evening to a time, for looking at the light. */
+  at(time) {
+    const { state } = session;
+    state.tick = Math.round(time * S.tickRate);
+    state.time = time;
+    state.phase = time < S.dayLength ? 'day' : 'storm';
+  }, get session() { return session; }, get mode() { return mode; }, view, controls, sound, frame,
+  picture: async (name, options) => (await import('./pictures.js')).takePicture(view, name, options),
+};

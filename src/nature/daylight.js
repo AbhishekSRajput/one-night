@@ -9,12 +9,12 @@ const END = S.dayLength + S.stormLength;
 const RAD = Math.PI / 180;
 
 // Degrees above the horizon, and degrees round from straight out to sea (left is negative).
-const sunHeight = curve([[0, 33], [DAY * 0.55, 13], [DAY - 150, 3.4], [DAY - 5, 0], [DAY + 32, -1], [DAY + 100, -6], [DAY + 180, -14], [END - 90, -7], [END - 32, -1], [END, 1.7]]);
+const sunHeight = curve([[0, 33], [DAY * 0.55, 13], [DAY - 160, 3.2], [DAY - 5, 0], [DAY + 55, -1.1], [DAY + 115, -5.6], [DAY + 172, -12.4], [END - 112, -2.3], [END, 0.9]]);
 const sunTurn = curve([[0, 14], [DAY, -32], [DAY + 80, -36], [DAY + 180, 0], [END - 90, 34], [END, 38]]);
 const moonHeight = curve([[DAY, 20], [END, 42]]);
 const moonTurn = curve([[DAY, 24], [END, -12]]);
 
-const cloud = curve([[0, 0.34], [DAY * 0.6, 0.38], [DAY - 40, 0.44], [DAY + 70, 0.95], [END - 120, 0.95], [END - 50, 0.6], [END, 0.42]]);
+const cloud = curve([[0, 0.34], [DAY * 0.6, 0.38], [DAY + 5, 0.45], [DAY + 90, 0.95], [END - 150, 0.95], [END - 35, 0.6], [END, 0.5]]);
 const rain = curve([[DAY + 10, 0], [DAY + 70, 0.85], [DAY + 180, 1], [END - 110, 0.7], [END - 45, 0]]);
 const wind = curve([[0, 0.22], [DAY - 80, 0.26], [DAY + 80, 0.85], [END - 130, 0.9], [END - 20, 0.25]]);
 const mist = curve([[0, 0.05], [DAY * 0.7, 0.1], [DAY + 60, 0.55], [END - 60, 0.6], [END, 0.35]]);
@@ -40,9 +40,9 @@ export function lightAt(t) {
   const weather = weatherAt(t);
   const height = sunHeight(t);
   const overcast = smoothstep(0.5, 0.95, weather.cloud);
-  const night = 1 - smoothstep(-9, -4, height); // the moon only counts once the sun is fully gone
+  const night = 1 - smoothstep(-12, -3.6, height); // the moon only counts once the sun is fully gone
 
-  const sunny = sunColour(sun).map((c) => c * smoothstep(-1.2, 0.6, height) * (1 - 0.93 * overcast));
+  const sunny = sunColour(sun).map((c) => c * smoothstep(-1.8, 1.5, height) * (1 - 0.93 * overcast));
   const moonlit = MOONLIGHT.map((c) => c * night * (1 - 0.6 * overcast));
   const bySun = height > -3;
 
@@ -56,7 +56,7 @@ export function lightAt(t) {
 
   // Eyes adjust, but not completely: noon stays bright and night stays dark.
   const seen = brightness(sky) + brightness(sunny) * (0.12 + 0.5 * clamp01(sun.y)) + brightness(moonlit) * 0.3;
-  const exposure = 0.62 * Math.pow(seen + 0.02, -0.74);
+  const exposure = 0.95 * Math.pow(seen + 0.02, -0.74);
 
   return {
     time: t, sun, moon, sunHeight: height, overcast, night, exposure, sky, bounce,

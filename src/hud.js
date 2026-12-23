@@ -1,10 +1,10 @@
-import { currentGust, facingTarget, isShielding, roofDone, roofNeeded, roofPatched } from './rules/game.js';
+import { currentGust, facingTarget, seatNear, isShielding, roofDone, roofNeeded, roofPatched } from './rules/game.js';
 import { SETTINGS as S } from './rules/settings.js';
 
 const $ = (id) => document.getElementById(id);
 const VERBS = {
   'take-log': 'pick up log',
-  'take-frond': 'pick up palm frond',
+  'take-frond': 'pick up fir branches',
   'take-mussel': 'gather mussels',
   stack: 'stack logs',
   patch: 'patch this corner of the roof',
@@ -18,12 +18,12 @@ const REFUSALS = {
   'hands-full': 'You cannot carry any more.',
   'no-logs-in-hand': 'Woodpile. Bring logs here.',
   'needs-log': 'The fire needs a log.',
-  'needs-frond': 'This corner needs a palm frond.',
+  'needs-frond': 'This corner needs fir branches.',
   'fire-full': 'The fire has enough wood for now.',
   'already-fed': 'You have already eaten.',
 };
 const PINGS = { here: 'Over here!', wood: 'Need wood!', help: 'Help!' };
-const NAMES = { log: ['log', 'logs'], frond: ['palm frond', 'palm fronds'], mussel: ['mussels', 'mussels'] };
+const NAMES = { log: ['log', 'logs'], frond: ['bundle of fir branches', 'bundles of fir branches'], mussel: ['mussels', 'mussels'] };
 
 export class Hud {
   show(visible) {
@@ -38,6 +38,7 @@ export class Hud {
     else if (target.refused) prompt.textContent = REFUSALS[target.refused];
     else prompt.textContent = `Hold E to ${VERBS[target.verb]}`;
     prompt.classList.toggle('refused', Boolean(target?.refused));
+    if (!me.use && !me.down && !me.sitting && !prompt.textContent && seatNear(state, me)) prompt.textContent = 'C to sit down';
     const done = me.use?.duration ? me.use.elapsed / me.use.duration : 0;
     document.querySelector('#aim circle').style.strokeDashoffset = 126 * (1 - done);
 
@@ -61,6 +62,8 @@ export class Hud {
       $('friend-warmth').classList.toggle('bad', friend.down || friend.warmth < 35);
     }
 
+    // Sitting down clears the screen after a moment.
+    document.body.classList.toggle('resting', Boolean(me.sitting));
     const [text, urgent] = this.tip(state, me);
     // Joining a friend's start gives no click, and browsers only capture the mouse after one.
     $('tip').textContent = text || (controls.locked ? '' : 'Click the game to capture the mouse, or drag to look.');
@@ -136,14 +139,14 @@ export class Hud {
       if (state.time < S.dayLength + 8) return ['The storm is here. Keep the fire alive until sunrise.'];
       return [''];
     }
-    if (state.time > S.dayLength - 30 && !state.fire.lit) return ['Almost dark. Get back and light the fire.', true];
+    if (state.time > S.dayLength - 90 && !state.fire.lit) return ['It is getting dark. The fire would be nice.'];
     if (me.hands.kind === 'log' && me.hands.count === S.carry.log) return ['Take the logs to the woodpile beside the fire.'];
-    if (me.hands.kind === 'frond') return ['Take the fronds to a corner post of the shelter.'];
+    if (me.hands.kind === 'frond') return ['Take the branches to a corner post of the shelter.'];
     if (me.hands.kind === 'mussel') return ['Cook the mussels on a lit fire.'];
-    if (state.time < 14) return ['A storm hits at dark. Get the camp ready.'];
+    if (state.time < 14) return ['A quiet evening in the cove. Rain is coming after dark.'];
     if (state.pile === 0 && !state.fire.lit) return ['Gather logs from the beach and the forest.'];
     if (state.pile < 8 && !me.fed && roofPatched(state) === 0)
-      return ['Fronds under the palms patch the roof. Mussels by the big rocks keep you warmer.'];
+      return ['Fallen branches under the leaning trees patch the roof. Mussels by the big rocks keep you warmer.'];
     return [''];
   }
 }

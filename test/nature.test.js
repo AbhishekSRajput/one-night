@@ -44,24 +44,26 @@ test('golden hour lasts: the sun is low for at least four minutes', () => {
 });
 
 test('nothing in the light ever jumps', () => {
+  // Colours as eyes see them, after adjusting to how light or dark it is.
+  const seen = (l, colour) => colour.map((c) => c * l.exposure);
+  const daylight = Math.max(...seen(lightAt(0), lightAt(0).key.colour));
   let last = null;
   for (const t of times(0.5)) {
     const l = lightAt(t);
-    const now = [...l.key.colour, ...l.sky, ...l.bounce, l.exposure, l.stars, l.cloud, l.rain, l.wind];
-    assert.ok(now.every(Number.isFinite), `finite at ${t}`);
-    assert.ok(now.every((n) => n >= 0), `never negative at ${t}`);
+    const colours = [...seen(l, l.key.colour), ...seen(l, l.sky), ...seen(l, l.bounce)];
+    const amounts = [l.stars, l.cloud, l.rain, l.wind, l.mist, l.overcast, l.night];
+    assert.ok([...colours, ...amounts].every((n) => Number.isFinite(n) && n >= 0), `sensible at ${t}`);
     if (last) {
-      now.forEach((n, i) => {
-        const change = Math.abs(n - last.now[i]);
-        assert.ok(change < 0.03 * Math.max(n, last.now[i], 0.35), `value ${i} jumps at ${t}: ${last.now[i]} to ${n}`);
-      });
+      colours.forEach((n, i) => assert.ok(Math.abs(n - last.colours[i]) < daylight * 0.02, `colour ${i} jumps at ${t}: ${last.colours[i]} to ${n}`));
+      amounts.forEach((n, i) => assert.ok(Math.abs(n - last.amounts[i]) < 0.02, `amount ${i} jumps at ${t}: ${last.amounts[i]} to ${n}`));
+      assert.ok(Math.abs(l.exposure / last.l.exposure - 1) < 0.03, `eyes adjust too fast at ${t}`);
       // Shadows may only swing from sun to moon while neither casts any.
       const a = l.key.direction;
       const b = last.l.key.direction;
       const turned = 1 - (a.x * b.x + a.y * b.y + a.z * b.z);
-      if (turned > 1e-4) assert.ok(Math.max(...l.key.colour) < 0.02, `light swings while bright at ${t}`);
+      if (turned > 1e-4) assert.ok(Math.max(...seen(l, l.key.colour)) < daylight * 0.01, `light swings while bright at ${t}`);
     }
-    last = { now, l };
+    last = { l, colours, amounts };
   }
 });
 
