@@ -20,7 +20,7 @@ export async function takePicture(view, name, { frames = 0, ratio = 1, save = tr
   const look = { yaw: p.yaw, facing: p.yaw, pitch: 0 };
 
   const { renderer } = view;
-  renderer.setAnimationLoop(null);
+  view.busy = true;
   renderer.setPixelRatio(ratio);
   renderer.setSize(...SIZE, false);
   view.camera.aspect = SIZE[0] / SIZE[1];
@@ -49,8 +49,16 @@ export async function takePicture(view, name, { frames = 0, ratio = 1, save = tr
     cost = { frame: +((performance.now() - from) / frames).toFixed(1), cpu: +(cpu / frames).toFixed(1) };
   }
   if (save) {
+    for (let i = 0; i < 2; i++) {
+      draw();
+      await new Promise(requestAnimationFrame); // let the page show it before copying
+    }
     draw();
-    const blob = await new Promise((done) => renderer.domElement.toBlob(done, 'image/jpeg', 0.9));
+    // Copy at once: a hidden page may otherwise hand back an older frame.
+    const copy = document.createElement('canvas');
+    [copy.width, copy.height] = SIZE;
+    copy.getContext('2d').drawImage(renderer.domElement, 0, 0, ...SIZE);
+    const blob = await new Promise((done) => copy.toBlob(done, 'image/jpeg', 0.9));
     await fetch(`/__picture/${name}`, { method: 'POST', body: blob });
   }
   return { name, cost, calls: renderer.info.render.drawCalls, triangles: renderer.info.render.triangles };

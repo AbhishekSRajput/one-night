@@ -109,7 +109,7 @@ export class Plants {
     const needles = new THREE.MeshStandardNodeMaterial({ side: THREE.DoubleSide, alphaTest: 0.42, roughness: 0.9 });
     const pixel = texture(picture, uv());
     const tint = hash(instanceIndex.add(31));
-    needles.colorNode = pixel.rgb.mul(mix(vec3(0.5, 0.58, 0.46), vec3(0.66, 0.68, 0.5), tint)).mul(mix(0.45, 1.05, smoothstep(0.1, 0.9, uv().y)));
+    needles.colorNode = pixel.rgb.mul(mix(vec3(0.46, 0.5, 0.42), vec3(0.6, 0.58, 0.44), tint)).mul(mix(0.45, 1.05, smoothstep(0.1, 0.9, uv().y)));
     needles.opacityNode = pixel.a;
     // Light both sides alike, and let a little sun glow through.
     needles.normalNode = transformNormalToView(normalLocal);

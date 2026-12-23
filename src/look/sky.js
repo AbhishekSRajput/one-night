@@ -66,7 +66,7 @@ export class Sky {
     this.noise = cloudNoise();
     const noise = texture3D(this.noise);
     const [BASE, THICK] = [1.15, 1.05]; // kilometres
-    const density = Fn(([at, height]) => {
+    const density = Fn(([at, height, far]) => {
       const h = height.sub(BASE).div(THICK);
       const body = smoothstep(0, 0.12, h).mul(smoothstep(1, 0.3, h));
       const p = vec3(at.x.add(u.drift.x), height, at.y.add(u.drift.y));
@@ -76,7 +76,7 @@ export class Sky {
       const cover = float(1).sub(u.cloud.mul(0.72));
       const d = clamp(some.sub(cover).div(float(1).sub(cover)), 0, 1);
       const wisps = noise.sample(p.mul(0.83)).level(0).g;
-      return clamp(d.sub(wisps.mul(0.24).mul(float(1).sub(d))), 0, 1);
+      return clamp(d.sub(wisps.mul(0.24).mul(exp(far.div(-11))).mul(float(1).sub(d))), 0, 1);
     });
     const target = () => {
       const t = new THREE.RenderTarget(CLOUD_MAP, CLOUD_MAP, { type: THREE.HalfFloatType, depthBuffer: false });
@@ -110,10 +110,10 @@ export class Sky {
         Loop(steps, () => {
           const climb = at.sub(from).div(to.sub(from)).mul(THICK).add(BASE);
           const place = direction.xz.mul(at);
-          const d = density(place, climb).toVar();
+          const d = density(place, climb, at).toVar();
           If(d.greaterThan(0.004), () => {
-            const shade = density(place.add(u.key.xz.mul(0.14)), climb.add(u.key.y.max(0.12).mul(0.14)))
-              .add(density(place.add(u.key.xz.mul(0.38)), climb.add(u.key.y.max(0.12).mul(0.38))).mul(1.8));
+            const shade = density(place.add(u.key.xz.mul(0.14)), climb.add(u.key.y.max(0.12).mul(0.14)), at)
+              .add(density(place.add(u.key.xz.mul(0.38)), climb.add(u.key.y.max(0.12).mul(0.38)), at).mul(1.8));
             const reaches = exp(shade.mul(-2.3)).mul(0.82).add(exp(shade.mul(-0.5)).mul(0.18));
             const powder = float(1).sub(exp(d.mul(-7))).mul(0.6).add(0.4);
             const skyward = u.dome.rgb.mul(0.32).mul(mix(0.45, 1.05, climb.sub(BASE).div(THICK)));

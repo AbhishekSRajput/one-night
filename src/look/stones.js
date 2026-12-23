@@ -1,6 +1,6 @@
 // Weathered rocks, along the shore, in the shallows and up the slopes. Stage 3 replaces them with scans.
 import * as THREE from 'three/webgpu';
-import { float, max, mix, normalWorld, positionWorld, smoothstep, texture, vec2, vec3 } from 'three/tsl';
+import { float, mix, normalWorld, positionWorld, smoothstep, texture, texture3D, vec3 } from 'three/tsl';
 import { LAND, ROCKS } from '../rules/world.js';
 import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { heightAt, inland, noise } from '../nature/terrain.js';
@@ -37,18 +37,21 @@ function stoneShape(seed) {
 }
 
 export class Stones {
-  constructor(scene, ground) {
+  constructor(scene, ground, solid) {
     const material = new THREE.MeshStandardNodeMaterial({ roughness: 0.9 });
     const p = positionWorld;
-    const [a, b] = [texture(ground.noise, vec2(p.x.add(p.z.mul(0.6)), p.y).mul(0.23)), texture(ground.noise, p.xz.mul(0.31))];
-    const lump = a.a.mul(0.55).add(b.a.mul(0.45));
-    const stone = mix(vec3(0.085, 0.082, 0.078), vec3(0.3, 0.285, 0.26), lump).mul(a.b.mul(0.5).add(0.68));
-    const lichen = mix(stone, vec3(0.3, 0.29, 0.19), smoothstep(0.6, 0.72, b.r.add(a.a.mul(0.25)).sub(0.08)).mul(0.5));
+    // Solid noise runs through the rock, so it looks the same on every side.
+    const [large, small, tiny] = [0.11, 0.37, 1.3].map((scale) => texture3D(solid, p.mul(scale)));
+    const b = texture(ground.noise, p.xz.mul(0.31));
+    const lump = large.r.mul(0.5).add(small.r.mul(0.5));
+    const cracks = smoothstep(0.32, 0.18, small.g).mul(0.5);
+    const stone = mix(vec3(0.1, 0.096, 0.09), vec3(0.31, 0.295, 0.27), smoothstep(0.25, 0.75, lump)).mul(tiny.g.mul(0.55).add(0.72)).mul(float(1).sub(cracks.mul(0.6)));
+    const lichen = mix(stone, vec3(0.3, 0.29, 0.19), smoothstep(0.6, 0.72, b.r.add(small.r.mul(0.25)).sub(0.08)).mul(0.5));
     const moss = mix(lichen, vec3(0.06, 0.078, 0.024), smoothstep(0.72, 0.95, normalWorld.y).mul(smoothstep(0.42, 0.6, b.r)).mul(smoothstep(0.9, 1.8, p.y)).mul(0.85));
     const wet = smoothstep(0.5, 0.12, p.y.add(lump.mul(0.25)));
     material.colorNode = moss.mul(mix(1, 0.36, wet));
     material.roughnessNode = mix(float(0.92), 0.3, wet);
-    material.normalNode = relief(max(a.a, b.a).mul(0.16).add(a.g.mul(0.006)).add(b.b.mul(0.05)));
+    material.normalNode = relief(small.r.mul(0.13).add(large.g.mul(0.12)).add(tiny.r.mul(0.028)).sub(cracks.mul(0.05)));
 
     const shapes = [1, 2, 3, 4].map(stoneShape);
     const places = shapes.map(() => []);

@@ -42,7 +42,10 @@ export function lightAt(t) {
   const overcast = smoothstep(0.5, 0.95, weather.cloud);
   const night = 1 - smoothstep(-12, -3.6, height); // the moon only counts once the sun is fully gone
 
-  const sunny = sunColour(sun).map((c) => c * smoothstep(-1.8, 1.5, height) * (1 - 0.93 * overcast));
+  // Straight from the numbers, the last light is pure red. Eyes see it as deep orange.
+  const direct = sunColour(sun);
+  const most = Math.max(...direct, 1e-9);
+  const sunny = direct.map((c) => most * (c / most) ** 0.68).map((c) => c * smoothstep(-1.8, 1.5, height) * (1 - 0.93 * overcast));
   const moonlit = MOONLIGHT.map((c) => c * night * (1 - 0.6 * overcast));
   const bySun = height > -3;
 

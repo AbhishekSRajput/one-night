@@ -254,7 +254,9 @@ function onKey(code, event) {
 const HEIGHTS = { seat: 0.8, fire: 1.1, pile: 0.7, roof: 1.7, player: 0.7 }; // where prompts float
 let last = performance.now();
 function frame(now) {
-  const dt = Math.min(0.1, Math.max(0, now - last) / 1000);
+  if (view.busy) return; // a picture is being taken
+  const realTime = Math.max(0, now - last) / 1000;
+  const dt = Math.min(0.1, realTime);
   last = now;
   let target = null;
   // In co-op the game goes on behind the menu.
@@ -286,6 +288,7 @@ function frame(now) {
   }
   if (running) hud.followFriend(session.state, session.player, (friend) => view.labelPlace(session, friend));
   view.render();
+  if (!document.hidden) view.keepSmooth(realTime);
   if (running && session.over) finish();
 }
 

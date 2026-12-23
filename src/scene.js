@@ -13,6 +13,7 @@ import { Ground, heightPicture } from './look/ground.js';
 import { Person } from './look/people.js';
 import { Plants } from './look/plants.js';
 import { Sea } from './look/sea.js';
+import { Quality, sharpest } from './look/quality.js';
 import { relief } from './look/relief.js';
 import { Sky } from './look/sky.js';
 import { Stones } from './look/stones.js';
@@ -56,7 +57,6 @@ export class View {
       antialias: true,
       forceWebGL: new URLSearchParams(location.search).has('webgl'), // to test the fallback
     });
-    this.renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
     this.renderer.shadowMap.enabled = true;
     this.renderer.toneMapping = THREE.AgXToneMapping;
     this.camera = new THREE.PerspectiveCamera(62, 1, 0.1, 5000);
@@ -88,6 +88,9 @@ export class View {
   }
 
   resize() {
+    this.quality ??= new Quality(1);
+    this.quality.reset(sharpest(innerWidth, innerHeight, devicePixelRatio));
+    this.renderer.setPixelRatio(this.quality.ratio);
     this.renderer.setSize(innerWidth, innerHeight, false);
     this.camera.aspect = innerWidth / innerHeight;
     this.camera.updateProjectionMatrix();
@@ -101,7 +104,7 @@ export class View {
     const heights = heightPicture();
     this.ground = new Ground(scene, this.sky, heights);
     this.sea = new Sea(scene, this.sky, heights, this.ground);
-    this.stones = new Stones(scene, this.ground);
+    this.stones = new Stones(scene, this.ground, this.sky.noise);
     this.plants = new Plants(scene, this.ground);
 
     // Weathered wood, with grain running along it.
@@ -122,7 +125,8 @@ export class View {
     };
     this.fallen = this.plants.fallen;
     const lay = texture(this.ground.noise, positionWorld.xz.mul(vec2(0.9, 0.35)));
-    this.materials.thatch.colorNode = mix(vec3(0.025, 0.035, 0.014), vec3(0.12, 0.125, 0.05), lay.a.mul(0.5).add(lay.g.mul(0.5)));
+    this.materials.thatch.colorNode = mix(vec3(0.018, 0.024, 0.01), vec3(0.13, 0.13, 0.055), smoothstep(0.3, 0.7, lay.a.mul(0.55).add(lay.g.mul(0.45))));
+    this.materials.thatch.normalNode = relief(lay.a.mul(0.05).add(lay.g.mul(0.004)));
 
     SEATS.forEach((seat, n) => {
       const log = new THREE.Mesh(driftwood(2.6, 0.25, n + 1), this.materials.silver);
@@ -195,7 +199,8 @@ export class View {
       return log;
     });
     this.flames = new Flames(this.ground);
-    this.fireLight = new THREE.PointLight(0xff7a2a, 0, 34, 1.8);
+    this.fireLight = new THREE.PointLight(0xffffff, 0, 34, 1.8);
+    this.fireLight.color.setRGB(1, 0.43, 0.13);
     // Seen through the fog, so a lit fire always leads you home.
     this.glow = new THREE.Sprite(
       new THREE.SpriteMaterial({ map: glowTexture(), color: 0xff8a3c, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }),
@@ -236,9 +241,9 @@ export class View {
     const tooClose = x.sub(centre.x).abs().lessThan(1.6).and(z.sub(centre.z).abs().lessThan(1.6));
     const falling = random(6).lessThan(amount).and(stopped.not()).and(tooClose.not());
     const lean = vec3(wind.x, 0, wind.y).mul(positionLocal.y.negate()).div(speed);
-    const material = new THREE.MeshBasicNodeMaterial({ color: 0xa9c4dc, transparent: true, opacity: 0.32, depthWrite: false });
+    const material = new THREE.MeshBasicNodeMaterial({ color: 0xa9c4dc, transparent: true, opacity: 0.38, depthWrite: false });
     material.positionNode = positionLocal.add(lean).mul(select(falling, 1, 0)).add(vec3(x, y, z));
-    this.rainMesh = new THREE.InstancedMesh(new THREE.BoxGeometry(0.014, 0.6, 0.014), material, 7000);
+    this.rainMesh = new THREE.InstancedMesh(new THREE.BoxGeometry(0.006, 0.5, 0.006), material, 7000);
     this.rainMesh.frustumCulled = false;
     this.scene.add(this.rainMesh);
 
@@ -283,6 +288,12 @@ export class View {
     this.camera.rotation.set(pitch, yaw, 0, 'YXZ');
     this.camera.fov = fov;
     this.camera.updateProjectionMatrix();
+  }
+
+  /** Draws fewer pixels if this computer cannot keep up. */
+  keepSmooth(dt) {
+    const ratio = this.quality.frame(dt);
+    if (ratio) this.renderer.setPixelRatio(ratio);
   }
 
   render() {
@@ -341,7 +352,7 @@ export class View {
     this.fireSize = (this.fireSize ?? 0) + ((lit ? 0.5 + Math.min(fuel, 4) * 0.17 : 0) - (this.fireSize ?? 0)) * 0.03;
     const size = this.fireSize;
     const { exposure, night, wind } = this.sky.light;
-    const blown = gust?.stage === 'blowing' && !state.players.some((p) => isShielding(p, gust)) ? 0.9 : 0.12 + wind * 0.25;
+    const blown = gust?.stage === 'blowing' && !state.players.some((p) => isShielding(p, gust)) ? 0.5 : 0.08 + wind * 0.2;
     const angle = gust ? gust.angle : 1.2 + Math.sin(seconds * 0.2) * 0.4;
     // Flames look much the same by day and night, while eyes adjust around them.
     this.flames.update(seconds, size, 0.5 + 1.1 / exposure, -Math.cos(angle) * blown, -Math.sin(angle) * blown);
