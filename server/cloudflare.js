@@ -13,6 +13,15 @@ export default {
     if (!origin || new URL(origin).host !== url.host) return new Response('Wrong origin', { status: 403 });
 
     const wanted = url.searchParams.get('code')?.toUpperCase();
+    // Open rooms cost money, so nobody may open them in bulk.
+    const visitor = request.headers.get('CF-Connecting-IP') ?? 'local';
+    const { success } = await (wanted ? env.JOIN_LIMIT : env.CREATE_LIMIT).limit({ key: visitor });
+    if (!success) {
+      const { socket, response } = answer();
+      refuse(socket, 'busy');
+      return response;
+    }
+
     const code = wanted ? (isCode(wanted) ? wanted : 'NOROOM') : newCode();
     const inside = new URL('https://room/');
     inside.searchParams.set('code', code);
@@ -21,17 +30,23 @@ export default {
   },
 };
 
+/** Accepts a WebSocket. Gives our end of it, and the response that hands over the other end. */
+function answer() {
+  const { 0: theirs, 1: ours } = new WebSocketPair();
+  ours.accept();
+  const socket = {
+    send: (text) => ours.readyState === WebSocket.OPEN && ours.send(text),
+    close: () => ours.readyState === WebSocket.OPEN && ours.close(1000),
+  };
+  return { ours, socket, response: new Response(null, { status: 101, webSocket: theirs }) };
+}
+
 export class GameRoom extends DurableObject {
   host = null;
 
   async fetch(request) {
     const { searchParams } = new URL(request.url);
-    const { 0: theirs, 1: ours } = new WebSocketPair();
-    ours.accept();
-    const socket = {
-      send: (text) => ours.readyState === WebSocket.OPEN && ours.send(text),
-      close: () => ours.readyState === WebSocket.OPEN && ours.close(1000),
-    };
+    const { ours, socket, response } = answer();
     const create = searchParams.has('create');
     if (create === Boolean(this.host)) refuse(socket, create ? 'busy' : 'no-room');
     else {
@@ -43,6 +58,6 @@ export class GameRoom extends DurableObject {
         ours.addEventListener('error', () => line.closed());
       }
     }
-    return new Response(null, { status: 101, webSocket: theirs });
+    return response;
   }
 }

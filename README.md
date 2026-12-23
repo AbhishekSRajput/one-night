@@ -4,7 +4,9 @@ A small co-op survival game for the browser. You and a friend wash up in a tiny 
 
 Made with [Three.js](https://threejs.org) and its WebGPU renderer, with WebGL 2 as a fallback. It is a work in progress: the look is still plain blocks while the game itself gets tested. See [PLAN.md](PLAN.md).
 
-## Play
+**[Play it now](https://one-night.codecube99.workers.dev)** on a computer with a mouse and keyboard.
+
+## Run it yourself
 
 You need [Node.js](https://nodejs.org) 22 or newer.
 

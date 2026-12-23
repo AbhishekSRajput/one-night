@@ -139,7 +139,7 @@ function finish() {
 const REASONS = {
   full: 'That game already has two players.',
   'no-room': 'That game has ended. Ask your friend for a new link, or start your own.',
-  busy: 'Too many games are running right now. Try again soon.',
+  busy: 'Too many games were opened in a short time. Wait a minute and try again.',
   lost: 'The connection was lost.',
   idle: 'The room closed because nobody was playing.',
 };

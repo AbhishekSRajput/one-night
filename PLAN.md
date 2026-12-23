@@ -1,6 +1,6 @@
 # One Night: plan
 
-Status: steps 1 and 2 are built. **Decision: co-op is the heart of the game**, so playing online comes before the art. Step 3 is built and tested on this Mac, and waits for Abhishek's approval to publish.
+Status: steps 1 and 2 are built. **Decision: co-op is the heart of the game**, so playing online comes before the art. Step 3 is live at https://one-night.codecube99.workers.dev and waits for Abhishek to play it with a friend on another connection.
 
 | Command | What it does |
 |---|---|
@@ -105,9 +105,10 @@ Desktop only: mouse to look, WASD to walk, Shift to run, E (hold) to use or pick
 
 One Cloudflare Worker serves the game, and each room is one Durable Object. Checked on 23 December 2026 against [Cloudflare's pricing page](https://developers.cloudflare.com/durable-objects/platform/pricing/); check again before a public release.
 
-- The free plan allows 100,000 requests and 13,000 GB-seconds a day. Beyond that it returns errors and does not charge.
-- Every 20 messages from a player count as one request. A five-minute run for two uses about 600 requests and 38 GB-seconds, so the free plan covers roughly 160 runs a day. This is an estimate until real use confirms it.
-- The paid plan starts at US$5 a month. Ask Abhishek before switching to it.
+- It runs on a US$5 a month plan that is shared with other projects.
+- That plan includes 1 million Durable Object requests and 400,000 GB-seconds a month. Beyond that it charges US$0.15 per million requests and US$12.50 per million GB-seconds.
+- Every 20 messages from a player count as one request. A five-minute run for two uses about 600 requests and 38 GB-seconds. So the plan covers roughly 1,600 runs a month, and each one after that costs about US$0.0006. This is an estimate until real use confirms it.
+- One visitor can open 5 rooms and join 30 times a minute, which limits what a prankster could cost.
 - Rooms close after 20 minutes without play, so a forgotten tab does not use up the allowance.
 - Anyone with the link can join while there is a free place. Codes are random and rooms hold two.
 - After publishing, run `node test/check-online.js https://the-address` to check the real thing.
