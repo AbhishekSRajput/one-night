@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>One Night</title>
+    <link rel="stylesheet" href="/src/style.css" />
+  </head>
+  <body>
+    <canvas id="view"></canvas>
+
+    <div id="hud" hidden>
+      <div id="sky"><div id="sky-dusk"></div><div id="sky-now"></div></div>
+      <div id="news">
+        <p id="tip"></p>
+        <p id="toast"></p>
+      </div>
+      <p id="friend" hidden></p>
+      <div id="aim"><svg viewBox="0 0 48 48"><circle cx="24" cy="24" r="20" /></svg><i></i></div>
+      <p id="prompt"></p>
+      <div id="me">
+        <label>Warmth</label>
+        <div class="bar"><div id="warmth"></div></div>
+        <p id="hands"></p>
+      </div>
+      <dl id="camp">
+        <dt>Fire</dt><dd id="fire"></dd>
+        <dt>Woodpile</dt><dd id="pile"></dd>
+        <dt>Roof</dt><dd id="roof"></dd>
+        <dt class="duo">Friend</dt><dd class="duo" id="friend-warmth"></dd>
+      </dl>
+      <div id="cold"></div>
+    </div>
+
+    <section id="panel">
+      <div>
+        <h1 id="title">One Night</h1>
+        <p id="message"></p>
+        <table id="score" hidden></table>
+        <div id="invite" hidden>
+          <label for="link">Link for your friend</label>
+          <div><input id="link" readonly /><button id="copy">Copy</button></div>
+          <p id="reach"></p>
+        </div>
+        <div id="buttons"></div>
+        <p id="keys">
+          <kbd>Mouse</kbd> look <kbd>W A S D</kbd> walk <kbd>Shift</kbd> run with empty hands
+          <kbd>E</kbd> hold to use <kbd>G</kbd> drop <kbd>Q</kbd> ping your friend <kbd>V</kbd> change view <kbd>M</kbd> mute
+          <kbd>Esc</kbd> pause
+        </p>
+      </div>
+    </section>
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>

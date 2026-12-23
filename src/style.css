@@ -1,0 +1,54 @@
+:root { color-scheme: dark; --ink: #f3efe6; --dim: #c9c4b8; --ember: #ff9d4d; --cold: #8fc3e8; }
+* { box-sizing: border-box; margin: 0; }
+html, body { height: 100%; overflow: hidden; background: #10161c; color: var(--ink); font: 16px/1.45 ui-rounded, system-ui, sans-serif; }
+[hidden] { display: none !important; }
+#view { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+#hud { position: fixed; inset: 0; pointer-events: none; text-shadow: 0 1px 3px #000a; }
+
+#sky { position: absolute; top: 18px; left: 50%; width: min(420px, 60vw); height: 6px; margin-left: calc(min(420px, 60vw) / -2); border-radius: 3px; background: linear-gradient(90deg, #ffe2a0 0 45%, #e8804a 60%, #27384c 60% 96%, #ffc9a0); }
+#sky-now { position: absolute; top: -4px; width: 14px; height: 14px; margin-left: -7px; border-radius: 50%; background: #fff; box-shadow: 0 0 0 2px #0006; }
+#news { position: absolute; top: 40px; width: 100%; padding: 0 20px; text-align: center; }
+#tip { font-size: 17px; text-wrap: balance; }
+#tip.urgent { color: #ffd23f; font-size: 22px; font-weight: 700; }
+
+#aim { position: absolute; top: 50%; left: 50%; width: 48px; height: 48px; margin: -24px; }
+#aim i { position: absolute; top: 22px; left: 22px; width: 4px; height: 4px; border-radius: 50%; background: #fff; box-shadow: 0 0 2px #000; }
+#aim svg { transform: rotate(-90deg); fill: none; stroke: var(--ember); stroke-width: 5; stroke-dasharray: 126; stroke-dashoffset: 126; }
+#prompt { position: absolute; top: calc(50% + 34px); width: 100%; text-align: center; }
+#prompt.refused { color: var(--dim); }
+
+#me { position: absolute; left: 24px; bottom: 24px; width: 240px; }
+.bar { height: 14px; margin: 4px 0 8px; border-radius: 7px; background: #0008; overflow: hidden; }
+#warmth { height: 100%; background: var(--ember); }
+#warmth.low { background: var(--cold); }
+#hands { min-height: 1.45em; }
+#camp { position: absolute; right: 24px; bottom: 24px; display: grid; grid-template-columns: auto auto; gap: 2px 14px; }
+#camp dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; }
+#camp dd.bad { color: #ffd23f; font-weight: 700; }
+#cold { position: absolute; inset: 0; opacity: 0; box-shadow: inset 0 0 160px 50px #bfe3ff; }
+
+#panel { position: fixed; inset: 0; display: grid; place-items: center; padding: 24px; background: #0b1218b8; overflow: auto; }
+#panel > div { max-width: 560px; }
+h1 { font-size: 44px; line-height: 1.1; margin-bottom: 12px; }
+#message { font-size: 18px; margin-bottom: 20px; }
+#score { margin-bottom: 20px; border-spacing: 0; }
+#score td { padding: 3px 28px 3px 0; }
+#score td:last-child { text-align: right; padding-right: 0; font-variant-numeric: tabular-nums; }
+#score tr:last-child { font-weight: 700; font-size: 20px; }
+#buttons { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 26px; }
+button { font: inherit; font-weight: 600; padding: 11px 20px; border: 1px solid #fff5; border-radius: 8px; background: none; color: var(--ink); cursor: pointer; }
+#buttons button:first-child { background: var(--ember); border-color: var(--ember); color: #23120a; }
+button:hover { filter: brightness(1.12); }
+button:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+#keys { color: var(--dim); font-size: 14px; line-height: 2.1; }
+kbd { font: inherit; color: var(--ink); padding: 2px 7px; border: 1px solid #fff4; border-radius: 5px; margin-left: 8px; }
+kbd:first-child { margin-left: 0; }
+
+#toast { margin-top: 6px; color: var(--dim); transition: opacity .4s; }
+#friend { position: absolute; left: 0; top: 0; padding: 4px 12px; border-radius: 8px; background: #0b1218d9; font-weight: 700; white-space: nowrap; }
+#friend.urgent { background: #ffd23f; color: #23120a; text-shadow: none; }
+#invite { margin-bottom: 22px; }
+#invite div { display: flex; gap: 8px; margin: 6px 0; }
+#invite input { flex: 1; min-width: 0; font: inherit; padding: 10px 12px; border-radius: 8px; border: 1px solid #fff5; background: #0006; color: var(--ink); }
+#reach { font-size: 14px; color: var(--dim); }
+code { font-family: ui-monospace, monospace; color: var(--ink); }
