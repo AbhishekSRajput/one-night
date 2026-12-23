@@ -52,3 +52,10 @@ kbd:first-child { margin-left: 0; }
 #invite input { flex: 1; min-width: 0; font: inherit; padding: 10px 12px; border-radius: 8px; border: 1px solid #fff5; background: #0006; color: var(--ink); }
 #reach { font-size: 14px; color: var(--dim); }
 code { font-family: ui-monospace, monospace; color: var(--ink); }
+
+/* Third person: the prompt and the progress ring move to whatever E would use. */
+.third-person #aim { top: 0; left: 0; }
+.third-person #aim i { display: none; }
+.third-person #prompt { top: 0; left: 0; width: max-content; max-width: 240px; text-align: left; }
+.third-person #prompt:not(:empty) { padding: 4px 12px; border-radius: 8px; background: #0b1218c4; }
+.third-person #prompt { translate: 26px -50%; } /* to the right, clear of the character */

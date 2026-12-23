@@ -138,3 +138,19 @@ test('two players share one fire and can win together', () => {
   assert.equal(state.phase, 'won');
   assert.ok(state.players.every((p) => !p.down));
 });
+
+test('the camera steers, and the body points where it is told', () => {
+  const state = createGame();
+  const p = state.players[0];
+  const { x, z } = p;
+  for (let i = 0; i < 30; i++) step(state, [act('p1', { type: 'move', x: 1, z: 0, yaw: 0, face: -Math.PI / 2 })]);
+  assert.ok(p.x - x > 1.5 && Math.abs(p.z - z) < 1e-9, 'walked to the right of the camera');
+  assert.equal(p.yaw, -Math.PI / 2);
+  step(state, [act('p1', { type: 'move', x: 0, z: 0, yaw: 0.5, face: NaN })]);
+  assert.equal(p.yaw, 0.5, 'a broken direction falls back to the camera');
+  // What E does follows the body, not the camera.
+  Object.assign(p, { x: 0, z: 1.5, yaw: 0 });
+  assert.equal(facingTarget(state, p).target, 'fire');
+  p.yaw = Math.PI;
+  assert.notEqual(facingTarget(state, p)?.target, 'fire');
+});

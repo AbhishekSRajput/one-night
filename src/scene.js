@@ -42,7 +42,8 @@ export class View {
     this.scene = new THREE.Scene();
     this.scene.background = new THREE.Color();
     this.scene.fog = new THREE.Fog(0xffffff, 1, 100);
-    this.thirdPerson = false;
+    this.thirdPerson = true;
+    this.reach = 4.2; // how far the camera is behind the player right now
     this.items = new Map();
     this.figures = new Map();
     this.materials = {
@@ -284,8 +285,8 @@ export class View {
     this.updateSky(state.time);
     this.updateItems(state, target);
     this.updateFire(state, gust, seconds);
-    this.updateFigures(session, look, seconds, dt);
-    this.placeCamera(session.viewOf(me), look, me.down);
+    this.updateFigures(session, look, seconds, dt, gust);
+    this.placeCamera(session.viewOf(me), look, me.down, dt);
     this.updateWeather(state, gust, dt, seconds);
     const carrying = me.hands.kind === 'frond';
     this.panels.forEach((layers, i) => layers.forEach((panel, n) => (panel.visible = state.roof[i] > n)));
@@ -389,12 +390,12 @@ export class View {
     const lantern = new THREE.PointLight(0xffd9a0, 0, 11, 1.6);
     const root = new THREE.Group().add(body, load, lantern);
     this.scene.add(root);
-    f = { root, body, limbs, held, load, lantern, stride: 0, x: player.x, z: player.z };
+    f = { root, body, limbs, held, load, lantern, stride: 0, spread: 0, x: player.x, z: player.z };
     this.figures.set(player.id, f);
     return f;
   }
 
-  updateFigures(session, look, seconds, dt) {
+  updateFigures(session, look, seconds, dt, gust) {
     for (const [id, f] of this.figures) {
       if (session.state.players.some((p) => p.id === id)) continue;
       this.scene.remove(f.root);
@@ -404,7 +405,7 @@ export class View {
       const f = this.figureFor(player);
       const mine = player.id === session.me;
       const at = session.viewOf(player);
-      const yaw = mine ? look.yaw : at.yaw;
+      const yaw = mine ? (this.thirdPerson ? look.facing : look.yaw) : at.yaw;
       const speed = dt > 0 ? Math.hypot(at.x - f.x, at.z - f.z) / dt : 0;
       f.x = at.x;
       f.z = at.z;
@@ -418,6 +419,11 @@ export class View {
       const { kind, count } = player.hands;
       const arms = kind || player.use ? 1.25 : 0;
       [swing, -swing, arms || -swing, arms || swing].forEach((r, i) => (f.limbs[i].rotation.x = r));
+      // Shielding: arms spread wide against the wind.
+      const spread = isShielding(player, gust) && !arms ? 1.25 : 0;
+      f.spread += (spread - f.spread) * (1 - Math.exp(-dt * 10));
+      f.limbs[2].rotation.z = -f.spread;
+      f.limbs[3].rotation.z = f.spread;
 
       f.held.forEach((h, i) => {
         h.visible = i < count;
@@ -433,10 +439,10 @@ export class View {
     }
   }
 
-  placeCamera(at, { yaw, pitch }, down) {
+  placeCamera(at, { yaw, pitch }, down, dt) {
     const { camera } = this;
     this.sun.target.position.set(at.x, 0, at.z); // keep shadows centred on the player
-    camera.rotation.set(pitch, yaw, down ? 0.5 : 0, 'YXZ');
+    camera.rotation.set(pitch, yaw, down && !this.thirdPerson ? 0.5 : 0, 'YXZ');
     for (const post of this.posts) post.visible = true;
     if (!this.thirdPerson) {
       camera.position.set(at.x, down ? 0.4 : EYE, at.z);
@@ -453,6 +459,9 @@ export class View {
       const aside = Math.abs(dx * back.z - dz * back.x);
       if (along > 0 && along < reach + c.radius && aside < c.radius + 0.2) reach = Math.min(reach, Math.max(0.8, along - c.radius - 0.2));
     }
+    // Come in at once so nothing blocks the view, and ease back out so it does not jump.
+    this.reach = reach < this.reach ? reach : this.reach + (reach - this.reach) * (1 - Math.exp(-dt * 4));
+    reach = this.reach;
     const underRoof = Math.max(Math.abs(at.x), Math.abs(at.z)) < ROOF_HALF + 4;
     const height = Math.max(0.35, 2 - Math.sin(pitch) * 4.2);
     const side = 1; // over the shoulder, so the fire stays in view
@@ -461,9 +470,18 @@ export class View {
       underRoof ? Math.min(height, ROOF_Y - 0.35) : height,
       at.z + back.z * reach - Math.sin(yaw) * side,
     );
-    // A post right in front of the camera would hide everything.
-    for (const post of this.posts)
-      post.visible = Math.hypot(post.position.x - camera.position.x, post.position.z - camera.position.z) > 2.4;
+    // Hide any post standing between the camera and the player, or right in front of the camera.
+    const toX = at.x - camera.position.x;
+    const toZ = at.z - camera.position.z;
+    const length = Math.hypot(toX, toZ);
+    for (const post of this.posts) {
+      const dx = post.position.x - camera.position.x;
+      const dz = post.position.z - camera.position.z;
+      const along = (dx * toX + dz * toZ) / length;
+      const aside = Math.abs(dx * toZ - dz * toX) / length;
+      const blocks = along > -0.3 && along < length - 0.2 && aside < 0.9;
+      post.visible = !blocks && Math.hypot(dx, dz) > 1.6;
+    }
   }
 
   updateWeather(state, gust, dt) {
@@ -500,6 +518,17 @@ export class View {
       this.streaks.setMatrixAt(i, m);
     }
     this.streaks.instanceMatrix.needsUpdate = true;
+  }
+
+  /** Where a spot in the cove is on screen, kept inside the edges. */
+  screenPoint(x, y, z) {
+    this.camera.updateMatrixWorld();
+    const v = new THREE.Vector3(x, y, z);
+    const behind = v.clone().applyMatrix4(this.camera.matrixWorldInverse).z > 0;
+    v.project(this.camera);
+    if (behind) return { x: innerWidth / 2, y: innerHeight * 0.7 };
+    const keep = (n, max, margin) => Math.max(margin, Math.min(max - margin, n));
+    return { x: keep(((v.x + 1) / 2) * innerWidth, innerWidth - 150, 140), y: keep(((1 - v.y) / 2) * innerHeight, innerHeight, 150) };
   }
 
   /** Where a player's label goes on screen. `arrow` says which way to turn if they are out of view. */

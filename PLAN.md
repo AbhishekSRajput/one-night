@@ -1,6 +1,6 @@
 # One Night: plan
 
-Status: steps 1 and 2 are built. **Decision: co-op is the heart of the game**, so playing online comes before the art. Step 3 is live at https://one-night.codecube99.workers.dev and waits for Abhishek to play it with a friend on another connection.
+Status: steps 1 and 2 are built. **Decision: co-op is the heart of the game**, so playing online comes before the art. **Decision: the game is played in third person.** Step 3 is live at https://one-night.codecube99.workers.dev and waits for Abhishek to play it with a friend on another connection.
 
 | Command | What it does |
 |---|---|
@@ -69,7 +69,7 @@ Desktop only: mouse to look, WASD to walk, Shift to run, E (hold) to use or pick
 
 ## Look and sound
 
-- Low-poly 3D. **Open question: first or third person?** Step 1 has both, on the V key, and starts in first person. In co-op your friend appears as a simple low-poly figure with a lantern, so you can find each other in the dark.
+- Low-poly 3D in **third person**, with the camera over the right shoulder. The body turns the way it walks and towards what it is working on, and spreads its arms when shielding the fire, so a friend can read what you are doing. V still switches to first person, but new art only has to work in third person. In co-op your friend appears as a simple low-poly figure with a lantern, so you can find each other in the dark.
 - Everything is made in code, so there are no asset downloads or licences to track.
 - Warm firelight against cold blue storm is the main visual idea.
 - Custom GPU effects: rain, waves, fire and sparks, trees bending in wind.

@@ -82,6 +82,13 @@ export class Hud {
     label.style.transform = `translate(${x}px, ${y}px) translate(${arrow < 0 ? '0' : arrow > 0 ? '-100%' : '-50%'}, -100%)`;
   }
 
+  /** In third person the prompt sits on the thing itself. In first person it stays by the crosshair. */
+  placePrompt(point) {
+    document.body.classList.toggle('third-person', Boolean(point));
+    const at = point ? `translate(${Math.round(point.x)}px, ${Math.round(point.y)}px)` : '';
+    $('aim').style.transform = $('prompt').style.transform = at;
+  }
+
   toast(text) {
     const el = $('toast');
     el.textContent = text;

@@ -1,4 +1,4 @@
-import { facingTarget } from './rules/game.js';
+import { describeTarget, facingTarget } from './rules/game.js';
 import { SETTINGS as S } from './rules/settings.js';
 import { LocalSession } from './session.js';
 import { Connection } from './connection.js';
@@ -235,12 +235,13 @@ function onKey(code, event) {
     if (session.player.use) session.send({ type: 'release' });
   } else if (code === 'KeyG') session.send({ type: 'drop' });
   else if (code === 'KeyQ' && session.online) session.send({ type: 'ping', kind: pingKind() });
-  else if (code === 'KeyV') view.thirdPerson = !view.thirdPerson;
+  else if (code === 'KeyV') view.thirdPerson = controls.thirdPerson = !view.thirdPerson;
   if (/^(Arrow|Space|Tab)/.test(code)) event?.preventDefault();
 }
 
 // --------------------------------------------------------------- every frame
 
+const HEIGHTS = { fire: 1.1, pile: 0.7, roof: 1.7, player: 0.7 }; // where prompts float
 let last = performance.now();
 function frame(now) {
   const dt = Math.min(0.1, Math.max(0, now - last) / 1000);
@@ -256,7 +257,9 @@ function frame(now) {
         wantsUse = false;
       }
     }
-    const move = mode === 'playing' ? controls.move : { type: 'move', x: 0, z: 0, yaw: controls.yaw };
+    const { state, player } = session;
+    if (mode === 'playing') controls.turnBody(dt, player, player.use && describeTarget(state, player, player.use.target));
+    const move = mode === 'playing' ? controls.move : { type: 'move', x: 0, z: 0, yaw: controls.yaw, face: controls.facing };
     for (const event of session.advance(dt, move)) {
       sound.event(event);
       hud.event(event, session.me);
@@ -265,6 +268,11 @@ function frame(now) {
     sound.update(session.state, session.player, controls.yaw);
   }
   view.update(session, controls, target, now / 1000, running ? dt : 0);
+  if (running) {
+    const spot = session.player.use ? describeTarget(session.state, session.player, session.player.use.target) : target;
+    const height = spot && (HEIGHTS[spot.target.split(':')[0]] ?? 0.5);
+    hud.placePrompt(view.thirdPerson && spot ? view.screenPoint(spot.x, height, spot.z) : view.thirdPerson ? { x: -999, y: 0 } : null);
+  }
   if (running) hud.followFriend(session.state, session.player, (friend) => view.labelPlace(session, friend));
   view.render();
   if (running && session.over) finish();

@@ -215,7 +215,7 @@ export function facingTarget(state, player) {
     const d = Math.hypot(dx, dz);
     if (d > S.reach) continue;
     const facing = d < 0.01 ? 1 : (dx * fx + dz * fz) / d;
-    if (facing < 0.55 && d > 0.8) continue;
+    if (facing < 0.2 && d > 0.8) continue;
     const info = describeTarget(state, player, id);
     const score = d * 0.5 + (1 - facing) * 4 + (info.refused ? 2 : 0);
     if (score < bestScore) {
@@ -262,8 +262,10 @@ function applyAction(state, playerId, action, events) {
       x /= length;
       z /= length;
     }
-    player.yaw = clean(action.yaw);
-    movePlayer(player, x, z, Boolean(action.run));
+    // `yaw` is where the camera looks, which steers. `face` is where the body points, if different.
+    const heading = clean(action.yaw);
+    player.yaw = Number.isFinite(action.face) ? action.face : heading;
+    movePlayer(player, x, z, heading, Boolean(action.run));
   } else if (action.type === 'use') {
     const info = describeTarget(state, player, String(action.target));
     if (!info || distance(player, info) > S.reach) return;
@@ -371,12 +373,12 @@ export function step(state, actions = []) {
   return events;
 }
 
-function movePlayer(p, x, z, run) {
+function movePlayer(p, x, z, heading, run) {
   if (x || z) {
     let speed = run && p.hands.kind === null ? S.player.run : S.player.walk;
     if (p.use?.verb === 'drag') speed = S.rescue.dragSpeed;
-    const sin = Math.sin(p.yaw);
-    const cos = Math.cos(p.yaw);
+    const sin = Math.sin(heading);
+    const cos = Math.cos(heading);
     p.x += (x * cos - z * sin) * speed * TICK;
     p.z += (-x * sin - z * cos) * speed * TICK;
   }

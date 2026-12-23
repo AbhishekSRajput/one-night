@@ -19,7 +19,7 @@ Open http://localhost:5173. To play with someone on the same Wi-Fi, use `npm run
 
 ## Controls
 
-Mouse to look, WASD to walk, Shift to run with empty hands, hold E to use things, G to drop, Q to ping your friend, V to switch between first and third person, M to mute, Esc for the menu.
+Mouse to look, WASD to walk, Shift to run with empty hands, hold E to use things, G to drop, Q to ping your friend, V to switch between third and first person, M to mute, Esc for the menu.
 
 ## How it fits together
 

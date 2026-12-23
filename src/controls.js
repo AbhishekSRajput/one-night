@@ -7,6 +7,8 @@ export class Controls {
     this.keys = new Set();
     this.yaw = 0;
     this.pitch = 0;
+    this.facing = 0; // where the body points, in third person
+    this.thirdPerson = true;
     this.enabled = false;
 
     addEventListener('keydown', (e) => {
@@ -25,7 +27,8 @@ export class Controls {
     addEventListener('mousemove', (e) => {
       if (!this.enabled || !(this.locked || e.buttons & 1)) return;
       this.yaw -= e.movementX * TURN;
-      this.pitch = Math.max(-1.3, Math.min(1.3, this.pitch - e.movementY * TURN));
+      const [low, high] = this.thirdPerson ? [-1.1, 0.4] : [-1.3, 1.3];
+      this.pitch = Math.max(low, Math.min(high, this.pitch - e.movementY * TURN));
     });
     canvas.addEventListener('click', () => this.enabled && this.lock());
     document.addEventListener('pointerlockchange', () => {
@@ -50,8 +53,8 @@ export class Controls {
   start(yaw) {
     this.enabled = true;
     if (yaw !== undefined) {
-      this.yaw = yaw;
-      this.pitch = 0;
+      this.yaw = this.facing = yaw;
+      this.pitch = this.thirdPerson ? -0.12 : 0;
     }
     this.lock();
   }
@@ -62,6 +65,18 @@ export class Controls {
     if (this.locked) document.exitPointerLock();
   }
 
+  /** Turns the body smoothly: towards what it is working on, or else the way it walks. */
+  turnBody(seconds, player, workSpot) {
+    if (!this.thirdPerson) return void (this.facing = this.yaw);
+    const { x, z } = this.move;
+    let goal;
+    if (workSpot) goal = Math.atan2(player.x - workSpot.x, player.z - workSpot.z);
+    else if (x || z) goal = this.yaw - Math.atan2(x, z);
+    else return;
+    const turn = Math.atan2(Math.sin(goal - this.facing), Math.cos(goal - this.facing));
+    this.facing += turn * (1 - Math.exp(-seconds * 14));
+  }
+
   get move() {
     const on = (...codes) => codes.some((c) => this.keys.has(c));
     return {
@@ -70,6 +85,7 @@ export class Controls {
       z: on('KeyW', 'ArrowUp') - on('KeyS', 'ArrowDown'),
       run: on('ShiftLeft', 'ShiftRight'),
       yaw: this.yaw,
+      face: this.facing,
     };
   }
 }
