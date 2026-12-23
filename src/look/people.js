@@ -33,7 +33,7 @@ function breath() {
   const puff = smoothstep(0, 0.08, t).mul(smoothstep(0.62, 0.15, t));
   material.positionNode = vec3(hash(instanceIndex).sub(0.5).mul(0.07), t.mul(0.13), t.mul(-0.42).sub(0.13));
   material.scaleNode = t.mul(0.3).add(0.05);
-  material.colorNode = vec4(tone, smoothstep(0.5, 0, length(uv().sub(0.5))).mul(puff).mul(shown).mul(0.3));
+  material.colorNode = vec4(tone, smoothstep(0.5, 0, length(uv().sub(0.5))).mul(puff).mul(shown).mul(0.42));
   const mesh = new THREE.Sprite(material);
   mesh.count = 5;
   mesh.frustumCulled = false;
@@ -52,6 +52,7 @@ export class Person {
     const arm = (x) => {
       const hand = solid(new THREE.SphereGeometry(0.05, 12, 8), MATERIALS.skin, 0, -0.3, 0);
       const elbow = joint(0, -0.3, 0, limb(0.05, 0.28, coat), hand);
+      elbow.rotation.order = 'YXZ'; // so a bent arm can fold across the chest
       return { shoulder: joint(x, 1.42, 0, limb(0.062, 0.32, coat), elbow), elbow };
     };
     this.legs = [leg(-0.1), leg(0.1)];
@@ -124,7 +125,7 @@ export class Person {
       shoulder.rotation.x = mix(mix(mix(s * 0.8, 0.95, reach), mix(0.42, 0.85, low), sit * (1 - reach)), 0.72, hug);
       shoulder.rotation.z = side * mix(0.07, -0.16, hug);
       elbow.rotation.x = mix(mix(mix(0.25 + 0.2 * pace, 0.75, reach), mix(0.72, 0.6, low), sit * (1 - reach)), 1.35, hug);
-      elbow.rotation.z = -side * 0.95 * hug;
+      elbow.rotation.y = side * 1.15 * hug;
     });
 
     const { kind, count } = player.hands;

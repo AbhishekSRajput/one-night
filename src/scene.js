@@ -381,7 +381,7 @@ export class View {
         player, dt, night,
         at: { x: at.x, y: heightAt(at.x, at.z), z: at.z, yaw },
         chill: Math.max(this.sky.light.night, 0.6 * this.sky.light.mist),
-        air: this.sky.light.sky.map((c, i) => c * 0.35 + this.sky.light.key.colour[i] * 0.12),
+        air: this.sky.light.sky.map((c, i) => c * 0.8 + this.sky.light.key.colour[i] * 0.25 + 0.09 / this.sky.light.exposure),
         visible: !mine || this.thirdPerson,
         firstPerson: mine && !this.thirdPerson,
       });

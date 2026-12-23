@@ -2,7 +2,7 @@
 
 ![An evening in the cove](docs/pictures/stage-1.jpg)
 
-A small, calm co-op game for the browser. You and a friend spend one evening and one stormy night in a quiet cove, looking after a shared fire until sunrise.
+A small, calm co-op game for the browser. You and a friend spend an evening in a quiet cove, with a fire to look after and nowhere else to be. Nothing can be won or lost. Stay as long as you like.
 
 Made with [Three.js](https://threejs.org) and its WebGPU renderer, with WebGL 2 as a fallback. It is a work in progress. The game works online, and it is being rebuilt with realistic scenery, one stage at a time. See [PLAN.md](PLAN.md).
 
@@ -21,7 +21,7 @@ Open http://localhost:5173. To play with someone on the same Wi-Fi, use `npm run
 
 ## Controls
 
-Mouse to look, WASD to walk, Shift to run with empty hands, hold E to use things, G to drop, C to sit down, Q to ping your friend, V to switch between third and first person, M to mute, Esc for the menu.
+Mouse to look, WASD to walk, Shift to run with empty hands, hold E to use things, G to put things down, C to sit down, Q to call to your friend, V to switch between third and first person, M to mute, Esc for the menu.
 
 ## How it fits together
 
@@ -32,6 +32,6 @@ Mouse to look, WASD to walk, Shift to run with empty hands, hold E to use things
 | `src/look` | Drawing all of that with Three.js. |
 | `src` | Drawing, sound, controls, and hiding network lag. |
 | `server` | Rooms for two players. The server runs the real game. |
-| `test` | Tests, and bots that play whole games to check the balance. |
+| `test` | Tests, and bots that spend whole nights in the cove. |
 
-`npm test` runs the tests. `npm run balance` shows how often each solo strategy wins.
+`npm test` runs the tests.

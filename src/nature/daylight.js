@@ -25,7 +25,7 @@ export { weatherAt };
 
 const brightness = ([r, g, b]) => 0.2126 * r + 0.7152 * g + 0.0722 * b;
 const MOONLIGHT = [0.1, 0.135, 0.2];
-const STARLIGHT = [0.03, 0.045, 0.085];
+const STARLIGHT = [0.024, 0.036, 0.066];
 
 /** Everything needed to light the cove at one moment. Colours are [red, green, blue]. */
 export function lightAt(t) {

@@ -53,8 +53,8 @@ export class Sky {
       const clear = texture(table, spot).level(0).rgb;
       const grey = u.dome.rgb.mul(0.32).mul(mix(1.15, 0.8, direction.y.clamp(0, 1)));
       const nearMoon = max(dot(direction, u.moon), 0);
-      const dark = vec3(0.008, 0.013, 0.026).mul(mix(1.7, 0.8, sqrt(direction.y.clamp(0, 1))))
-        .add(vec3(0.05, 0.065, 0.09).mul(pow(nearMoon, 60).mul(0.55).add(pow(nearMoon, 7).mul(0.12))));
+      const dark = vec3(0.0032, 0.0056, 0.0125).mul(mix(2.3, 0.7, sqrt(direction.y.clamp(0, 1))))
+        .add(vec3(0.05, 0.062, 0.082).mul(pow(nearMoon, 220).mul(0.5).add(pow(nearMoon, 24).mul(0.09)).add(pow(nearMoon, 4).mul(0.018))));
       return mix(clear, grey, u.overcast.mul(0.88)).add(dark.mul(u.night).mul(float(1).sub(u.overcast.mul(0.6))));
     });
     /** Where a direction falls on the round cloud map. */
@@ -150,19 +150,33 @@ export class Sky {
     material.colorNode = Fn(() => {
       const direction = normalize(positionWorld.sub(cameraPosition)).toVar();
       const colour = this.colourAt(direction).toVar();
-      // Stars: one possible star in each small cell of the sky.
-      const grid = direction.mul(150);
-      const cell = floor(grid);
-      const luck = fract(sin(dot(cell, vec3(127.1, 311.7, 74.7))).mul(43758.5453));
-      const middle = length(fract(grid).sub(0.5));
-      const twinkle = sin(u.clock.mul(2.2).add(luck.mul(900))).mul(0.22).add(0.78);
-      const star = smoothstep(0.988, 1, luck).mul(smoothstep(0.42, 0.05, middle)).mul(twinkle);
-      colour.addAssign(vec3(0.32, 0.36, 0.42).mul(star).mul(u.stars).mul(smoothstep(0.02, 0.25, direction.y)));
+      // Stars: at most one in each small cell of the sky, many faint and a few bright.
+      const starsAt = (cells, rarity, power) => {
+        const grid = direction.mul(cells);
+        const cell = floor(grid);
+        const luck = fract(sin(dot(cell, vec3(127.1, 311.7, 74.7))).mul(43758.5453)).toVar();
+        const bright = fract(luck.mul(917.3));
+        const place = vec3(fract(luck.mul(311.1)), fract(luck.mul(173.7)), fract(luck.mul(753.9))).mul(0.4).add(0.3);
+        const near = length(fract(grid).sub(place));
+        const twinkle = sin(u.clock.mul(bright.mul(2.5).add(1.2)).add(luck.mul(900))).mul(0.2).add(0.8);
+        const tint = mix(vec3(0.75, 0.86, 1), vec3(1, 0.86, 0.7), fract(luck.mul(57.7)));
+        return tint.mul(luck.greaterThan(rarity).select(1, 0)).mul(smoothstep(0.3, 0.04, near)).mul(twinkle).mul(pow(bright, 5).mul(power).add(power * 0.1));
+      };
+      // The Milky Way, a soft band of far stars broken by dark clouds of dust.
+      const tilt = normalize(vec3(0.62, 0.38, -0.55));
+      const across = dot(direction, tilt);
+      const dust = texture3D(this.noise, direction.mul(0.42).add(0.3)).level(0).r.mul(0.6).add(texture3D(this.noise, direction.mul(1.1)).level(0).r.mul(0.4)).toVar();
+      const band = exp(across.mul(across).mul(-26)).mul(smoothstep(0.28, 0.72, dust)).toVar();
+      const heart = exp(across.mul(across).mul(-160)).mul(smoothstep(0.62, 0.36, dust)).mul(0.5);
+      const washed = float(1).sub(pow(max(dot(direction, u.moon), 0), 3).mul(0.75)); // the moon outshines what is near it
+      const heaven = starsAt(118, 0.93, 0.62).add(starsAt(235, 0.95, 0.2)).add(starsAt(330, float(0.99).sub(band.mul(0.12)), 0.11))
+        .add(vec3(0.0105, 0.0115, 0.0155).mul(max(band.sub(heart), 0)));
+      colour.addAssign(heaven.mul(u.stars).mul(washed).mul(smoothstep(0.0, 0.3, direction.y)));
       // The moon, with its darker seas.
       const toMoon = dot(direction, u.moon);
       const disc = smoothstep(0.99993, 0.99996, toMoon);
       const face = fract(sin(dot(floor(direction.mul(420)), vec3(12.9, 78.2, 37.7))).mul(4375.5)).mul(0.12).add(0.88);
-      colour.addAssign(vec3(0.85, 0.88, 0.92).mul(disc).mul(face).mul(u.night));
+      colour.addAssign(vec3(1.5, 1.52, 1.5).mul(disc).mul(face).mul(u.night));
       // The sun's disc, flattened and softened at the edge.
       const toSun = dot(direction, u.sun);
       colour.addAssign(u.sunColour.rgb.mul(smoothstep(0.99996, 0.99999, toSun)).mul(26).mul(smoothstep(-0.006, 0.004, direction.y)));

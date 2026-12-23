@@ -10,31 +10,27 @@ You and a friend spend one evening and one stormy night in a quiet cove, with a 
 
 The grey-block game works, solo and online, and is live at https://one-night.codecube99.workers.dev. It looked generic and played like a race against the clock. This plan changes both.
 
-**Stage 1 is built** and waiting for Abhishek to play it. Pictures: [before](docs/pictures/before.jpg), [after](docs/pictures/stage-1.jpg). The live site still has the old look until he approves publishing.
-
-The fire is calm too. With two players a log used to last 4 seconds in the storm. It now lasts about a minute and a half, or two and a half under a finished roof.
+**Stage 1 is done.** Abhishek played it and wanted to stay. **Stage 2 is built** and waiting for him to play it. Pictures: [before](docs/pictures/before.jpg), [Stage 1](docs/pictures/stage-1.jpg), [Stage 2](docs/pictures/stage-2.jpg). The live site still has the old look until he approves publishing.
 
 ## What makes it calm
 
-These are Claude's proposals from the direction above. Abhishek can change any of them.
-
-| Now | Becomes |
+| Before | Now |
 |---|---|
-| 3 minutes of daylight | About 12 minutes, from golden afternoon to dusk |
-| 2 minutes of storm | About 6 minutes, building and fading slowly |
-| The game stops at sunrise | A slow dawn, then stay as long as you like |
-| Score and "You lost" | Neither. Morning always comes |
-| Warmth runs out and you collapse | You get cold: slower steps, visible breath, softer colours. Sitting by the fire or beside your friend warms you |
-| 20 seconds to rescue a friend | A cold friend can be helped up and walked back to the fire, with no countdown |
-| Gust markers and yellow warnings | The wind rises and the flames lean. Standing in the way shelters them, and nothing on screen tells you to |
-| Bars and numbers always on screen | A clear screen. Small hints appear only when you are near something |
-| Always a job to do | **Sitting** is a real action: on sand, a log or a rock, alone or side by side. The camera settles back and everything else fades away |
+| 3 minutes of daylight, 2 of storm, then the game stopped | 12 minutes of evening and 6 of night, then a slow dawn, a morning and another evening, for as long as you stay |
+| Every night a storm | The first night brings rain. The second is clear, with stars, the Milky Way and moonlight on the water. After that they vary |
+| Score, winning and losing | None of them |
+| Warmth ran out and you collapsed | You get cold: slower steps, breath in the air, arms wrapped round, paler colours. You can always walk |
+| 20 seconds to rescue a friend | A friend close by halves the cold, and sitting side by side warms you both |
+| The fire needed feeding all night | A log lasts a minute or more in the worst rain and about three minutes when it is dry. A full fire looks after itself for four minutes or longer |
+| Gust markers and yellow warnings | The wind rises and the flames lean. Standing in the way shelters them, and nothing says so |
+| Bars and numbers always on screen | A clear screen. A few words appear beside what you are near, and each hint is given only once |
+| Wood ran out | Each morning the sea leaves new driftwood |
 
 ## Stages
 
 Each stage ends with something to play. Abhishek plays it and says yes before the next one starts.
 
-### Stage 1. A place to sit (built, waiting for Abhishek)
+### Stage 1. A place to sit (done)
 The biggest change for the least risk, and nothing to download. It also got a few things early, because the old ones looked out of place: flickering flames, embers and sparks, weathered rocks, conifers, driftwood, and jointed figures. They are made in code, and later stages replace or improve them.
 
 Measured on the M1 at full HD: 7 ms a frame on the beach and 10 ms in the storm, where 60 frames a second allows 16.7. Slower computers get fewer pixels automatically. The page is ready about 1.3 seconds after opening on this Mac.
@@ -47,9 +43,9 @@ Measured on the M1 at full HD: 7 ms a frame on the beach and 10 ms in the storm,
 **Tests first:** the sun sets where and when it should; sky brightness and colour follow the time of day with no jumps; both players see the same waves, clouds and light; feet meet the ground everywhere and every item is reachable; sitting works, warms you by the fire, and ends when you move; the evening lasts as long as planned.
 **You decide:** sit on the beach at golden hour for two minutes. Do you want to stay?
 
-### Stage 2. A calm game
-- Everything else in the table above: no score, no losing, no countdowns, a clear screen
-- Weather that comes and goes gradually
+### Stage 2. A calm game (built, waiting for Abhishek)
+- Everything in the table above: no score, no losing, no countdowns, a clear screen
+- Weather that comes and goes gradually, and days that follow each other
 
 **Tests first:** no path through the game ends in failure; morning always comes; cold slows you but never stops you; nothing on screen counts down.
 **You decide:** play a whole night with a friend. Did anything make you hurry?
@@ -141,7 +137,9 @@ Only CC0 (public domain) files, because the repository is public. Licences check
 
 ## Running costs
 
-It runs on a US$5 a month Cloudflare plan shared with other projects ([pricing](https://developers.cloudflare.com/durable-objects/platform/pricing/)). Time in a room is the main cost, and calmer games last longer: a 25-minute evening for two uses roughly 190 GB-seconds and 3,000 requests, about US$0.003 once the plan's monthly allowance is used up. Serving the larger files is free. Rooms close after 20 minutes without play, and one visitor can open 5 rooms a minute.
+It runs on a US$5 a month Cloudflare plan shared with other projects ([pricing](https://developers.cloudflare.com/durable-objects/platform/pricing/)). Time in a room is the main cost: an hour for two uses about 460 GB-seconds and 7,200 requests, roughly US$0.007 once the plan's monthly allowance is used up. Serving the larger files is free.
+
+Because the game no longer ends, a forgotten tab could stay open. So a room closes after an hour in which nobody moves, looks around or does anything, and after 20 minutes if nobody started. One visitor can open 5 rooms a minute.
 
 ## Not in this version
 

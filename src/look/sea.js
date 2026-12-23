@@ -94,7 +94,7 @@ export class Sea {
       const nh = clamp(dot(normal, half), 0, 1);
       const spread = nh.mul(nh).mul(a2.sub(1)).add(1);
       const glint = a2.div(spread.mul(spread).mul(Math.PI)).mul(mirror.mul(0.9).add(0.05)).div(facing.mul(4).add(0.25));
-      const sparkle = u.keyColour.rgb.mul(min(glint, 24)).mul(smoothstep(-0.01, 0.04, u.key.y));
+      const sparkle = u.keyColour.rgb.mul(u.night.mul(5).add(1)).mul(min(glint, 24)).mul(smoothstep(-0.01, 0.04, u.key.y));
 
       // Light that goes in: sand seen through shallows, green-blue further out.
       const lit = u.dome.rgb.add(u.keyColour.rgb.mul(max(u.key.y, 0))).div(Math.PI).toVar();
