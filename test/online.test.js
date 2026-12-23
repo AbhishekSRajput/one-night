@@ -2,7 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Room } from '../server/room.js';
 import { Connection } from '../src/connection.js';
-import { isOver, TICK } from '../src/rules/game.js';
+import { TICK } from '../src/rules/game.js';
+import { SUNRISE } from '../src/rules/calendar.js';
 import { SETTINGS as S } from '../src/rules/settings.js';
 import { Bot } from './bot.js';
 
@@ -60,7 +61,7 @@ class Net {
   }
 }
 
-const pair = (options, scenario = 'full') => {
+const pair = (options, scenario = 'afternoon') => {
   const net = new Net(options);
   const a = net.join();
   const b = net.join();
@@ -124,7 +125,7 @@ test('both reach for one log on a slow line: one gets it and both agree', () => 
 });
 
 for (const [label, options] of [['same Wi-Fi', { lag: 0.01, jitter: 0.01 }], ['a poor connection', { lag: 0.25, jitter: 0.08 }]]) {
-  test(`two players finish a whole run over ${label} and see the same ending`, () => {
+  test(`two players spend a whole night over ${label} and see the same morning`, () => {
     const { net, a, b } = pair(options);
     const bots = [
       new Bot(a.session, 'p1', { jobs: Array(9).fill('wood'), hesitation: 2 }),
@@ -133,16 +134,15 @@ for (const [label, options] of [['same Wi-Fi', { lag: 0.01, jitter: 0.01 }], ['a
     bots[0].friends = [bots[1]];
     bots[1].friends = [bots[0]];
     let fireGap = 0;
-    while (!isOver(net.room.state) && net.now < 1200) {
+    while (net.room.state.time < SUNRISE + 5) {
       for (const bot of bots) for (const { action } of bot.next()) bot.source.send(action);
       net.tick();
       fireGap = Math.max(fireGap, Math.abs(a.session.state.pile - b.session.state.pile));
     }
     net.run(1);
-    assert.equal(net.room.state.phase, 'won');
-    assert.ok(a.session.over && b.session.over);
     for (const c of [a, b]) {
-      assert.deepEqual(c.session.state.score, net.room.state.score);
+      assert.deepEqual(c.session.state.items, net.room.state.items, 'the same new driftwood');
+      assert.ok(Math.abs(c.session.state.fire.fuel - net.room.state.fire.fuel) < 0.01);
       assert.deepEqual(c.session.state.roof, net.room.state.roof);
       assert.equal(c.session.state.pile, net.room.state.pile);
     }
@@ -150,7 +150,7 @@ for (const [label, options] of [['same Wi-Fi', { lag: 0.01, jitter: 0.01 }], ['a
   });
 }
 
-test('leaving, coming back, and playing again', () => {
+test('leaving and coming back', () => {
   const { net, a, b } = pair();
   assert.equal(net.join().id, null, 'a third player is turned away');
   b.connection.close();
@@ -160,20 +160,10 @@ test('leaving, coming back, and playing again', () => {
   const back = net.join();
   net.run(0.5);
   assert.equal(back.id, 'p2');
-  assert.equal(back.session.state.players.length, 2, 'straight back into the run');
-  net.room.state.time = 0;
-  a.connection.start('storm');
+  assert.equal(back.session.state.players.length, 2, 'straight back into the evening');
+  a.connection.start('sunset');
   net.run(0.2);
-  assert.equal(net.room.run, 1, 'nobody can restart a run in progress');
-  for (const p of net.room.state.players) p.warmth = 0;
-  net.room.state.phase = 'storm';
-  net.room.state.tick = 200 * S.tickRate;
-  net.run(0.5);
-  assert.ok(a.session.over);
-  back.connection.start('storm');
-  net.run(0.5);
-  assert.equal(a.session.state.phase, 'day');
-  assert.equal(a.session.over, false);
+  assert.equal(net.room.run, 1, 'nobody can restart an evening others are enjoying');
   a.connection.close();
   back.connection.close();
   assert.equal(net.room.state, null);

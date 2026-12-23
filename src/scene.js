@@ -1,10 +1,10 @@
 // Draws the game state. It never changes it.
 import * as THREE from 'three/webgpu';
 import {
-  hash, instanceIndex, mod, pass, positionLocal, positionWorld, screenUV, select, smoothstep, texture, uniform, uv, vec2, vec3, vec4, mix, dot, pow, max,
+  float, hash, instanceIndex, mod, pass, positionLocal, positionWorld, screenUV, select, smoothstep, texture, uniform, uv, vec2, vec3, vec4, mix, dot, pow, max,
 } from 'three/tsl';
 import { bloom } from 'three/addons/tsl/display/BloomNode.js';
-import { currentGust, isShielding, roofPatched, rulesFor } from './rules/game.js';
+import { currentGust, isSheltering, roofPatched, rulesFor } from './rules/game.js';
 import { SETTINGS as S } from './rules/settings.js';
 import { COLLIDERS, FIRE, PILE, POSTS, ROOF_HALF, SEATS } from './rules/world.js';
 import { heightAt, noise } from './nature/terrain.js';
@@ -75,6 +75,8 @@ export class View {
 
   async init() {
     await this.renderer.init();
+    // Cold drains the colour from things, very gently.
+    this.chill = uniform(0);
     const seen = pass(this.scene, this.camera).getTextureNode('output');
     this.bloom = bloom(seen, 0.16, 0.55, 1);
     const corner = screenUV.sub(0.5).length();
@@ -82,7 +84,7 @@ export class View {
     // A touch more colour and contrast, like a good print.
     const grey = dot(lit, vec3(0.2126, 0.7152, 0.0722));
     const mid = this.sky.u.exposure.reciprocal().mul(0.18);
-    const picture = vec4(mid.mul(pow(max(mix(vec3(grey), lit, 1.22), 0).div(mid), vec3(1.12))), 1);
+    const picture = vec4(mid.mul(pow(max(mix(vec3(grey), lit, float(1.22).sub(this.chill.mul(0.62))), 0).div(mid), vec3(1.12))), 1);
     this.pipeline = new THREE.RenderPipeline(this.renderer, picture);
     return this.renderer.backend.isWebGPUBackend ? 'WebGPU' : 'WebGL 2';
   }
@@ -247,13 +249,6 @@ export class View {
     this.rainMesh.frustumCulled = false;
     this.scene.add(this.rainMesh);
 
-    const { shieldRadius, shieldHalfAngle } = S.gust;
-    this.marker = new THREE.Mesh(
-      new THREE.RingGeometry(1, shieldRadius, 24, 1, -shieldHalfAngle, shieldHalfAngle * 2).rotateX(-Math.PI / 2),
-      new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.5, depthWrite: false }),
-    );
-    this.marker.position.y = CAMP + 0.05;
-    this.scene.add(this.marker);
   }
 
   // -------------------------------------------------------------- every frame
@@ -273,11 +268,12 @@ export class View {
     if (this.fixed) this.useViewpoint(this.fixed);
     this.sky.dome.position.copy(this.camera.position);
     this.updateWeather(state, gust, dt, light);
+    if (this.chill) this.chill.value += (Math.min(1, Math.max(0, (38 - me.warmth) / 38)) - this.chill.value) * (1 - Math.exp(-dt * 0.8));
     const carrying = me.hands.kind === 'frond';
     this.panels.forEach((layers, i) => layers.forEach((panel, n) => (panel.visible = state.roof[i] > n)));
     this.caps.forEach((cap, i) => {
       cap.visible = carrying && state.roof[i] < rulesFor(state).roofLayers;
-      cap.material.color.setRGB(1, 0.6, 0.12).multiplyScalar(0.8 / light.exposure);
+      cap.material.color.setRGB(1, 0.6, 0.25).multiplyScalar(0.3 / light.exposure);
     });
     this.pileLogs.forEach((log, i) => (log.visible = i < state.pile));
   }
@@ -352,7 +348,8 @@ export class View {
     this.fireSize = (this.fireSize ?? 0) + ((lit ? 0.5 + Math.min(fuel, 4) * 0.17 : 0) - (this.fireSize ?? 0)) * 0.03;
     const size = this.fireSize;
     const { exposure, night, wind } = this.sky.light;
-    const blown = gust?.stage === 'blowing' && !state.players.some((p) => isShielding(p, gust)) ? 0.5 : 0.08 + wind * 0.2;
+    const calm = 0.08 + wind * 0.2;
+    const blown = gust && !state.players.some((p) => isSheltering(p, gust)) ? calm + gust.strength * 0.4 : calm;
     const angle = gust ? gust.angle : 1.2 + Math.sin(seconds * 0.2) * 0.4;
     // Flames look much the same by day and night, while eyes adjust around them.
     this.flames.update(seconds, size, 0.5 + 1.1 / exposure, -Math.cos(angle) * blown, -Math.sin(angle) * blown);
@@ -383,7 +380,8 @@ export class View {
       f.pose({
         player, dt, night,
         at: { x: at.x, y: heightAt(at.x, at.z), z: at.z, yaw },
-        shielding: isShielding(player, gust) && !player.use && !player.hands.kind && !player.sitting,
+        chill: Math.max(this.sky.light.night, 0.6 * this.sky.light.mist),
+        air: this.sky.light.sky.map((c, i) => c * 0.35 + this.sky.light.key.colour[i] * 0.12),
         visible: !mine || this.thirdPerson,
         firstPerson: mine && !this.thirdPerson,
       });
@@ -397,8 +395,7 @@ export class View {
     this.rest += ((me.sitting ? 1 : 0) - this.rest) * (1 - Math.exp(-dt * 0.9));
     const { rest } = this;
     const breath = rest * 0.012;
-    const down = me.down && !this.thirdPerson;
-    camera.rotation.set(pitch + Math.sin(seconds * 0.31) * breath * 0.6, yaw + Math.sin(seconds * 0.23) * breath, down ? 0.5 : 0, 'YXZ');
+    camera.rotation.set(pitch + Math.sin(seconds * 0.31) * breath * 0.6, yaw + Math.sin(seconds * 0.23) * breath, 0, 'YXZ');
     const fov = 62 - 14 * rest;
     if (Math.abs(camera.fov - fov) > 0.01) {
       camera.fov = fov;
@@ -406,7 +403,7 @@ export class View {
     }
     for (const post of this.posts) post.visible = true;
     if (!this.thirdPerson) {
-      camera.position.set(at.x, at.y + (down ? 0.4 : EYE - 0.55 * rest), at.z);
+      camera.position.set(at.x, at.y + EYE - 0.55 * rest, at.z);
       return;
     }
     const back = { x: Math.sin(yaw), z: Math.cos(yaw) };
@@ -449,24 +446,18 @@ export class View {
 
   updateWeather(state, gust, dt, light) {
     const { amount, clock, centre, wind, roof } = this.rain;
-    amount.value = light.rain * (gust?.stage === 'blowing' ? 1 : 0.8);
+    amount.value = light.rain * (0.8 + 0.2 * (gust?.strength ?? 0));
     this.rainMesh.visible = light.rain > 0.01;
     this.rainMesh.material.color.setRGB(...light.sky).multiplyScalar(0.55);
     clock.value = (clock.value + dt) % 3600;
     centre.value.copy(this.camera.position);
     roof.value = roofPatched(state);
-    const push = 1.5 + light.wind * 3 + (gust?.stage === 'blowing' ? 5 : 0);
+    const push = 1.5 + light.wind * 3 + (gust?.strength ?? 0) * 4;
     const angle = gust ? gust.angle : 1.2;
     const ease = 1 - Math.exp(-dt * 1.5);
     wind.value.x += (-Math.cos(angle) * push - wind.value.x) * ease;
     wind.value.y += (-Math.sin(angle) * push - wind.value.y) * ease;
 
-    this.marker.visible = Boolean(gust);
-    if (!gust) return;
-    this.marker.rotation.y = -gust.angle;
-    const helped = state.players.some((p) => isShielding(p, gust));
-    this.marker.material.color.setRGB(...(helped ? [0.3, 0.8, 0.45] : [1, 0.62, 0.25])).multiplyScalar(0.35 / light.exposure);
-    this.marker.material.opacity = 0.22;
   }
 
   /** Where a spot is on screen, `y` metres above the ground, kept inside the edges. */
@@ -483,7 +474,7 @@ export class View {
   /** Where a player's label goes on screen. `arrow` says which way to turn if they are out of view. */
   labelPlace(session, player) {
     const at = session.viewOf(player);
-    const v = new THREE.Vector3(at.x, heightAt(at.x, at.z) + (player.down ? 0.9 : player.sitting ? 1.5 : 2.1), at.z);
+    const v = new THREE.Vector3(at.x, heightAt(at.x, at.z) + (player.sitting ? 1.5 : 2.1), at.z);
     this.camera.updateMatrixWorld();
     const seen = v.clone().applyMatrix4(this.camera.matrixWorldInverse);
     v.project(this.camera);

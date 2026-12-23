@@ -1,5 +1,5 @@
 // The sea. The same list of waves moves the drawn water, so what is tested is what is seen.
-import { weatherAt } from './daylight.js';
+import { weatherAt } from '../rules/calendar.js';
 import { smoothstep } from './curve.js';
 import { heightAt } from './terrain.js';
 

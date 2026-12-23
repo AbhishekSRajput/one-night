@@ -1,8 +1,8 @@
-import { createGame, isOver, step, TICK } from './rules/game.js';
+import { createGame, step, TICK } from './rules/game.js';
 
 /*
  * A session is one player's view of a game. Both kinds below have:
- *   state, me, player, over, online
+ *   state, me, player, online
  *   send(action)            something the player did
  *   advance(seconds, move)  let time pass; returns what happened
  *   viewOf(player)          where to draw someone, smoothly
@@ -56,10 +56,6 @@ export class LocalSession extends Session {
     this.me = this.state.players[0].id;
   }
 
-  get over() {
-    return isOver(this.state);
-  }
-
   advance(seconds, move) {
     const events = [];
     this.spare += seconds;
@@ -79,7 +75,7 @@ export class LocalSession extends Session {
 const FRIEND_DELAY = 0.1; // seconds; friends are drawn slightly in the past so they move smoothly
 const FRIEND_EASE = 12; // higher follows more tightly, lower hides uneven delivery better
 const MAX_UNCONFIRMED = 240;
-const OWN_EVENTS = /^(take-|stack|patch|light|feed|cook|drop|refused|ping)/;
+const OWN_EVENTS = /^(take-|stack|patch|light|feed|cook|drop|refused|ping|sit)/;
 
 /**
  * A game run by the room server. Your own actions show at once: this computer plays them
@@ -92,9 +88,7 @@ export class RemoteSession extends Session {
   constructor({ me, run, state, post }) {
     super();
     Object.assign(this, { me, run, state, post });
-    this.gusts = state.gusts;
     this.items = state.items;
-    this.over = isOver(state);
     this.seq = 0;
     this.unconfirmed = []; // [seq, actions] the server has not answered yet
     this.outbox = [];
@@ -111,7 +105,6 @@ export class RemoteSession extends Session {
     this.spare += seconds;
     while (this.spare >= TICK) {
       this.spare -= TICK;
-      if (this.over) continue;
       this.remember();
       const actions = this.takeActions(move);
       const entry = [++this.seq, actions];
@@ -163,11 +156,10 @@ export class RemoteSession extends Session {
     if (items) this.items = items;
     const shown = this.smoothSelf();
     this.unconfirmed = this.unconfirmed.filter(([seq]) => seq > ack);
-    this.over = isOver(state);
     this.keepHistory(state);
     this.arrived.push(...events.filter((e) => !this.isOwn(e)));
 
-    this.state = structuredClone({ ...state, items: this.items, gusts: this.gusts });
+    this.state = structuredClone({ ...state, items: this.items });
     this.before = null;
     for (const [, actions] of this.unconfirmed) {
       this.remember();

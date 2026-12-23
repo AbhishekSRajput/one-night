@@ -1,40 +1,41 @@
-// The rules of One Night. No graphics, no browser, no clock.
+// The rules of One Night. No graphics, no browser, no clock on the wall.
 //
-// Built for co-op from the start:
+// Nothing here can be won or lost. There is a fire to look after, a friend to sit with,
+// and an evening that takes its time. Built for co-op:
 //   - the state is plain data, so it can be sent over a network
-//   - there is always a list of players; solo is a list of one
+//   - there is always a list of players; alone is a list of one
 //   - players only send actions, and the rules accept or refuse them
-//   - time moves in fixed ticks, and all randomness comes from the seed
+//   - time moves in fixed ticks, and all chance comes from the seed
 import { SETTINGS as S } from './settings.js';
-import { between } from './random.js';
+import { gustsFor, partOf, storminess, weatherAt } from './calendar.js';
 import { FIRE, PILE, POSTS, SEATS, START, seatSpot, onLand, resolveCollisions, scatterItems } from './world.js';
 
 export const TICK = 1 / S.tickRate;
-const RUN_LENGTH = S.dayLength + S.stormLength;
 
-export function createGame({ seed = 1, playerIds = ['p1'], scenario = 'full' } = {}) {
+/** `scenario` is 'afternoon', or 'sunset' to begin with a camp already made. */
+export function createGame({ seed = 1, playerIds = ['p1'], scenario = 'afternoon' } = {}) {
   const state = {
     seed,
     scenario,
-    rng: seed | 0,
     tick: 0,
     time: 0,
-    phase: 'day', // day, storm, won, lost
     items: [],
     nextItemId: 1,
     pile: 0,
-    roof: [0, 0, 0, 0], // layers of fronds on each corner
-    crew: playerIds.length, // sets the difficulty
-    fire: { lit: false, fuel: 0, lostInStorm: false },
-    gusts: [],
+    roof: [0, 0, 0, 0], // bundles of branches on each corner
+    crew: playerIds.length,
+    fire: { lit: false, fuel: 0 },
     players: playerIds.map((id, i) => newPlayer(id, i)),
-    score: null,
-    unreached: null, // the player whose friend came too late, if that is how it ended
   };
-  state.items = scatterItems(state, rulesFor(state).items);
-  state.nextItemId = state.items.length + 1;
-  state.gusts = scheduleGusts(state);
-  if (scenario === 'storm') startAtDusk(state);
+  state.nextItemId = scatterItems({ rng: seed | 0 }, rulesFor(state).items, state.items);
+  if (scenario === 'sunset') {
+    const { startingPile, roofLayers } = rulesFor(state);
+    state.time = S.dayLength - 150;
+    state.tick = Math.round(state.time * S.tickRate);
+    state.pile = startingPile;
+    state.roof = [roofLayers, roofLayers, 0, 0];
+    state.fire = { lit: true, fuel: 2.5 };
+  }
   return state;
 }
 
@@ -47,9 +48,6 @@ function newPlayer(id, i) {
     moveBudget: S.moveBudget,
     warmth: S.warmth.start,
     fed: false,
-    down: false,
-    downLeft: 0, // seconds a friend still has to reach them
-    thaw: 0,
     sitting: null, // { seat, spot }, where seat is -1 on the bare ground
     hands: { kind: null, count: 0 },
     use: null, // { target, verb, elapsed, duration }
@@ -57,93 +55,73 @@ function newPlayer(id, i) {
   };
 }
 
-/** A friend joins, or comes back, while the run is going. */
+/** A friend arrives, or comes back. */
 export function addPlayer(state, id) {
   state.players.push(newPlayer(id, state.players.length));
   state.crew = state.players.length;
-  return [{ type: 'joined', player: id }];
+  return [{ type: 'arrived', player: id }];
 }
 
-/** A friend leaves. What they carried stays behind, and the storm eases to match. */
+/** A friend goes home. What they carried stays behind. */
 export function removePlayer(state, id) {
   const player = state.players.find((p) => p.id === id);
   if (!player) return [];
   dropHands(state, player, []);
   state.players = state.players.filter((p) => p !== player);
   state.crew = Math.max(1, state.players.length);
-  return [{ type: 'left', player: id }];
-}
-
-/** Practice mode: a fair, half-prepared camp just before the storm. */
-function startAtDusk(state) {
-  state.time = S.dayLength - 8;
-  state.tick = Math.round(state.time * S.tickRate);
-  const { practicePile, roofLayers } = rulesFor(state);
-  state.pile = practicePile;
-  state.roof = [roofLayers, roofLayers, 0, 0];
-  state.fire.lit = true;
-  state.fire.fuel = 3;
-  for (const p of state.players) {
-    p.z = 2;
-    p.warmth = 85;
-  }
-}
-
-function scheduleGusts(state) {
-  const g = S.gust;
-  const gusts = [];
-  let at = S.dayLength + g.firstAfter;
-  let angle = between(state, 0, Math.PI * 2);
-  while (at + g.warning + g.blow < RUN_LENGTH - 2) {
-    gusts.push({ at, angle });
-    at += between(state, g.gapMin, g.gapMax);
-    angle = (angle + between(state, Math.PI / 3, (Math.PI * 5) / 3)) % (Math.PI * 2);
-  }
-  return gusts;
+  return [{ type: 'gone', player: id }];
 }
 
 // ---------------------------------------------------------------- questions
 
-export const isOver = (state) => state.phase === 'won' || state.phase === 'lost';
+export const isNight = (state) => partOf(state.time).part === 'night';
 export const rulesFor = (state) => S.crew[state.crew];
 export const roofNeeded = (state) => state.roof.length * rulesFor(state).roofLayers;
 export const roofDone = (state) =>
   state.roof.reduce((sum, n) => sum + Math.min(n, rulesFor(state).roofLayers), 0);
 export const roofPatched = (state) => roofDone(state) / roofNeeded(state);
-export const secondsLeft = (state) =>
-  state.phase === 'day' ? S.dayLength - state.time : Math.max(0, RUN_LENGTH - state.time);
 
-/** The gust happening now, if any. `angle` is where the wind comes FROM. */
+/** The gust happening now, if any. `strength` swells from 0 to 1 and fades again. */
 export function currentGust(state) {
-  const { warning, blow } = S.gust;
-  for (const g of state.gusts) {
+  const { build, blow } = S.gust;
+  for (const g of gustsFor(state.seed, partOf(state.time).night)) {
     const t = state.time - g.at;
-    if (t < 0 || t >= warning + blow) continue;
-    return t < warning
-      ? { stage: 'warning', angle: g.angle, progress: t / warning }
-      : { stage: 'blowing', angle: g.angle, progress: (t - warning) / blow };
+    if (t < 0 || t >= build + blow) continue;
+    const strength = Math.min(1, t / build, (build + blow - t) / 1.5);
+    return { angle: g.angle, strength };
   }
   return null;
 }
 
-export function isShielding(player, gust) {
-  if (!gust || player.down) return false;
+/** Standing or sitting on the windy side of the fire keeps the wind off it. */
+export function isSheltering(player, gust) {
+  if (!gust) return false;
   const dx = player.x - FIRE.x;
   const dz = player.z - FIRE.z;
-  if (Math.hypot(dx, dz) > S.gust.shieldRadius) return false;
+  if (Math.hypot(dx, dz) > S.gust.shelterRadius) return false;
   const off = Math.atan2(dz, dx) - gust.angle;
-  return Math.abs(Math.atan2(Math.sin(off), Math.cos(off))) <= S.gust.shieldHalfAngle;
+  return Math.abs(Math.atan2(Math.sin(off), Math.cos(off))) <= S.gust.shelterHalfAngle;
 }
 
+/** How long one log lasts. Only rain makes a fire hungry, and a roof keeps the rain off. */
 export function secondsPerLog(state) {
-  if (state.phase === 'day') return S.fire.secondsPerLogDay;
   const f = rulesFor(state);
-  return f.secondsPerLogStorm + (f.secondsPerLogRoofed - f.secondsPerLogStorm) * roofPatched(state);
+  const { rain } = weatherAt(state.time);
+  const wet = f.secondsPerLogRain + (f.secondsPerLogRoofed - f.secondsPerLogRain) * roofPatched(state);
+  return S.fire.secondsPerLogDry + (wet - S.fire.secondsPerLogDry) * rain;
 }
 
 const distance = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 const nearFire = (state, p) => state.fire.lit && distance(p, FIRE) <= S.fire.warmRadius;
 const handLogs = (p) => (p.hands.kind === 'log' ? p.hands.count : 0);
+export const friendBeside = (state, p) =>
+  state.players.find((o) => o !== p && distance(o, p) <= S.warmth.friendReach);
+
+/** Cold steps are slower ones, little by little. 1 is full pace. */
+export function paceOf(player) {
+  const { slowBelow, slowest } = S.warmth;
+  return player.warmth >= slowBelow ? 1 : slowest + ((1 - slowest) * player.warmth) / slowBelow;
+}
 
 /**
  * What E would do to a target. Returns null if the target does not exist,
@@ -177,20 +155,11 @@ export function describeTarget(state, player, target) {
     return { ...at, duration: S.hold.patch };
   }
 
-  if (kind === 'player') {
-    const other = state.players.find((p) => p.id === index);
-    if (!other?.down || other === player) return null;
-    const at = { target, x: other.x, z: other.z, verb: 'drag' };
-    return hands.kind ? { ...at, refused: 'hands-busy' } : { ...at, duration: null }; // until E is released
-  }
-
   if (kind === 'fire') {
     const at = { target, x: FIRE.x, z: FIRE.z };
     const hasLog = handLogs(player) > 0 || state.pile > 0;
     if (!state.fire.lit) {
-      if (!hasLog) return { ...at, verb: 'light', refused: 'needs-log' };
-      const duration = state.phase === 'day' ? S.hold.light : S.hold.relight;
-      return { ...at, verb: 'light', duration };
+      return hasLog ? { ...at, verb: 'light', duration: S.hold.light } : { ...at, verb: 'light', refused: 'needs-log' };
     }
     if (hands.kind === 'mussel') return { ...at, verb: 'cook', duration: S.hold.cook };
     if (!hasLog) return { ...at, verb: 'feed', refused: 'needs-log' };
@@ -204,7 +173,6 @@ export function describeTarget(state, player, target) {
 export function facingTarget(state, player) {
   const ids = ['fire', 'pile', ...POSTS.map((_, i) => `roof:${i}`)];
   for (const i of state.items) ids.push(`item:${i.id}`);
-  for (const p of state.players) if (p.down && p.id !== player.id) ids.push(`player:${p.id}`);
   const fx = -Math.sin(player.yaw);
   const fz = -Math.cos(player.yaw);
   let best = null;
@@ -218,9 +186,9 @@ export function facingTarget(state, player) {
     const facing = d < 0.01 ? 1 : (dx * fx + dz * fz) / d;
     if (facing < 0.2 && d > 0.8) continue;
     const info = describeTarget(state, player, id);
-    const score = d * 0.5 + (1 - facing) * 4 + (info.refused ? 2 : 0);
-    if (score < bestScore) {
-      bestScore = score;
+    const rank = d * 0.5 + (1 - facing) * 4 + (info.refused ? 2 : 0);
+    if (rank < bestScore) {
+      bestScore = rank;
       best = info;
     }
   }
@@ -246,13 +214,12 @@ function spotOf(state, id) {
   if (kind === 'fire') return FIRE;
   if (kind === 'pile') return PILE;
   if (kind === 'roof') return POSTS[index];
-  if (kind === 'player') return state.players.find((p) => p.id === index);
   return state.items.find((i) => i.id === Number(index));
 }
 
 // ------------------------------------------------------------------ actions
 
-export const PINGS = ['here', 'wood', 'help'];
+export const PINGS = ['here', 'wood', 'cold'];
 const clean = (n) => (Number.isFinite(n) ? n : 0);
 
 function applyAction(state, playerId, action, events) {
@@ -262,11 +229,7 @@ function applyAction(state, playerId, action, events) {
     if (!PINGS.includes(action.kind) || state.time - (player.ping?.at ?? -9) < S.pingEvery) return;
     player.ping = { kind: action.kind, at: state.time };
     events.push({ type: 'ping', player: player.id, kind: action.kind });
-    return;
-  }
-  if (player.down) return;
-
-  if (action.type === 'sit') {
+  } else if (action.type === 'sit') {
     if (player.sitting) return void (player.sitting = null);
     const seat = seatNear(state, player);
     player.sitting = seat ? { seat: seat.seat, spot: seat.spot } : { seat: -1, spot: 0 };
@@ -358,48 +321,39 @@ function finishUse(state, player, events) {
 // --------------------------------------------------------------------- time
 
 /**
- * Moves the game forward one tick.
+ * Moves the evening on by one tick.
  * `actions` is a list of { player, action }. Returns what happened, for sound and messages.
  */
 export function step(state, actions = []) {
   const events = [];
-  if (isOver(state)) return events;
   for (const p of state.players) p.moveBudget = Math.min(S.moveBudget, p.moveBudget + 1);
   for (const { player, action } of actions) applyAction(state, player, action, events);
 
-  const gustBefore = currentGust(state)?.stage;
+  const before = partOf(state.time);
   state.tick++;
   state.time = state.tick / S.tickRate;
-  if (state.phase === 'day' && state.time >= S.dayLength) {
-    state.phase = 'storm';
-    if (!state.fire.lit) state.fire.lostInStorm = true;
-    events.push({ type: 'storm' });
-  }
-  const gust = currentGust(state);
-  if (gust && gust.stage !== gustBefore) events.push({ type: `gust-${gust.stage}`, angle: gust.angle });
-  if (!gust && gustBefore) events.push({ type: 'gust-over' });
-
-  for (const p of state.players) if (!p.down) updateUse(state, p, events);
-  burnFire(state, gust, events);
-  for (const p of state.players) {
-    if (p.down) updateDown(state, p, events);
-    else updateWarmth(state, p, events);
+  const now = partOf(state.time);
+  if (now.part !== before.part) {
+    events.push({ type: now.part });
+    if (now.part === 'morning') newMorning(state, now.night);
   }
 
-  const unreached = state.players.find((p) => p.down && p.downLeft <= 0);
-  if (state.players.every((p) => p.down)) finish(state, 'lost', events);
-  else if (unreached) {
-    state.unreached = unreached.id;
-    finish(state, 'lost', events);
-  }
-  else if (state.time >= RUN_LENGTH) finish(state, 'won', events);
+  for (const p of state.players) updateUse(state, p, events);
+  burnFire(state, events);
+  for (const p of state.players) updateWarmth(state, p, now.part);
   return events;
+}
+
+/** The tide leaves driftwood, the wind brings down branches, and everyone is hungry again. */
+function newMorning(state, night) {
+  const holder = { rng: (Math.imul(state.seed | 0, 17) + Math.imul(night + 1, 104729)) | 0 };
+  state.nextItemId = scatterItems(holder, rulesFor(state).items, state.items, state.nextItemId);
+  for (const p of state.players) p.fed = false;
 }
 
 function movePlayer(p, x, z, heading, run) {
   if (x || z) {
-    let speed = run && p.hands.kind === null ? S.player.run : S.player.walk;
-    if (p.use?.verb === 'drag') speed = S.rescue.dragSpeed;
+    const speed = (run && p.hands.kind === null ? S.player.run : S.player.walk) * paceOf(p);
     const sin = Math.sin(heading);
     const cos = Math.cos(heading);
     p.x += (x * cos - z * sin) * speed * TICK;
@@ -417,77 +371,41 @@ function updateUse(state, p, events) {
     return;
   }
   p.use.elapsed += TICK;
-  if (p.use.verb === 'drag') {
-    pullBehind(p, state.players.find((other) => `player:${other.id}` === p.use.target));
-    return;
-  }
   if (p.use.elapsed >= p.use.duration) finishUse(state, p, events);
 }
 
-function pullBehind(p, body) {
-  const d = distance(p, body);
-  if (d <= S.rescue.dragDistance) return;
-  body.x = p.x + ((body.x - p.x) / d) * S.rescue.dragDistance;
-  body.z = p.z + ((body.z - p.z) / d) * S.rescue.dragDistance;
-  resolveCollisions(body, S.player.radius);
-}
-
-/** Lying in the cold: the clock runs unless a friend is dragging them or the fire is near. */
-function updateDown(state, p, events) {
-  if (nearFire(state, p)) {
-    p.thaw += TICK;
-    if (p.thaw < S.rescue.thaw) return;
-    Object.assign(p, { down: false, thaw: 0, warmth: S.rescue.warmthAfter });
-    events.push({ type: 'revived', player: p.id });
-    return;
-  }
-  p.thaw = 0;
-  if (!state.players.some((other) => other.use?.target === `player:${p.id}`)) p.downLeft -= TICK;
-}
-
-function burnFire(state, gust, events) {
+function burnFire(state, events) {
   const { fire } = state;
   if (!fire.lit) return;
   let burned = TICK / secondsPerLog(state);
-  if (gust?.stage === 'blowing' && !state.players.some((p) => isShielding(p, gust))) {
-    burned += rulesFor(state).gustFuelPerSecond * TICK;
+  const gust = currentGust(state);
+  if (gust && !state.players.some((p) => isSheltering(p, gust))) {
+    burned += rulesFor(state).gustFuelPerSecond * gust.strength * TICK;
   }
   fire.fuel -= burned;
   if (fire.fuel > 0) return;
   fire.fuel = 0;
   fire.lit = false;
-  if (state.phase === 'storm') fire.lostInStorm = true;
   events.push({ type: 'fire-out' });
 }
 
-function updateWarmth(state, p, events) {
+function updateWarmth(state, p, part) {
   const w = S.warmth;
+  let change = 0;
   if (nearFire(state, p)) {
-    p.warmth += (p.sitting ? w.sittingGain : 1) * w.gainByFire * Math.min(1, 0.3 + state.fire.fuel * 0.7) * TICK;
-  } else if (state.phase === 'storm') {
-    p.warmth -= w.lossInStorm * (p.fed ? w.fedLossFactor : 1) * TICK;
+    change = (p.sitting ? w.sittingGain : 1) * w.gainByFire * Math.min(1, 0.3 + state.fire.fuel * 0.7);
+  } else if (part !== 'night') {
+    if (p.warmth < w.comfortable) change = w.gainByDay;
+  } else {
+    const friend = friendBeside(state, p);
+    if (friend && p.sitting && friend.sitting) change = p.warmth < w.togetherUpTo ? w.together : 0;
+    else {
+      change = -(w.lossAtNight + w.lossInRain * weatherAt(state.time).rain);
+      if (p.fed) change *= w.fedLossFactor;
+      if (friend) change *= w.friendLossFactor;
+    }
   }
-  p.warmth = Math.min(w.max, Math.max(0, p.warmth));
-  if (p.warmth > 0) return;
-  dropHands(state, p, []);
-  p.down = true;
-  p.sitting = null;
-  p.downLeft = S.rescue.timeToReach;
-  p.use = null;
-  events.push({ type: 'down', player: p.id });
+  p.warmth = Math.min(w.max, Math.max(0, p.warmth + change * TICK));
 }
 
-function finish(state, phase, events) {
-  state.phase = phase;
-  const standing = state.players.filter((p) => !p.down);
-  const warmth = Math.round(standing.reduce((sum, p) => sum + p.warmth, 0) / state.players.length);
-  const logs = state.pile + Math.floor(state.fire.fuel);
-  const won = phase === 'won';
-  state.score = {
-    warmth: won ? warmth : 0,
-    logs: won ? logs * S.score.perLog : 0,
-    fire: won && !state.fire.lostInStorm ? S.score.neverLostFire : 0,
-  };
-  state.score.total = state.score.warmth + state.score.logs + state.score.fire;
-  events.push({ type: phase });
-}
+export { storminess };

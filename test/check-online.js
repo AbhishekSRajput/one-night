@@ -50,7 +50,7 @@ const third = join(code);
 await until(() => third.closed);
 check('a third player is refused', third.closed === 'full', third.closed);
 
-b.connection.start('storm');
+b.connection.start('sunset');
 check('both start together', await until(() => a.session && b.session));
 
 const bots = [new Bot(a.session, 'p1', { jobs: [] }), new Bot(b.session, 'p2', { jobs: [], runner: true })];
@@ -59,7 +59,7 @@ let last = began;
 let wait = 0;
 const waits = [];
 let lastUpdate = a.session.history.at(-1).time;
-while (performance.now() - began < 20_000 && !a.session.over) {
+while (performance.now() - began < 20_000) {
   await pause(8);
   const now = performance.now();
   const dt = (now - last) / 1000;

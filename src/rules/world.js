@@ -98,9 +98,12 @@ export function resolveCollisions(p, radius) {
   p.z = Math.min(p.z, shoreAt(p.x) - radius);
 }
 
-/** Scatters wood, palm fronds and mussels. Positions change with the seed. */
-export function scatterItems(holder, counts) {
-  const items = [];
+/**
+ * Scatters wood, branches and mussels until there are as many as `counts` asks for.
+ * Things already lying about stay where they are. Positions change with the seed.
+ */
+export function scatterItems(holder, counts, items = [], firstId = 1) {
+  let nextId = firstId;
   const clear = (p, gap) =>
     onLand(p, 1) &&
     COLLIDERS.every((c) => far(p, c, c.radius + 0.6)) &&
@@ -110,7 +113,7 @@ export function scatterItems(holder, counts) {
     for (let tries = 0; placed < count && tries < 5000; tries++) {
       const p = pick();
       if (!clear(p, gap)) continue;
-      items.push({ id: items.length + 1, kind, x: p.x, z: p.z });
+      items.push({ id: nextId++, kind, x: p.x, z: p.z });
       placed++;
     }
   };
@@ -120,14 +123,18 @@ export function scatterItems(holder, counts) {
     const r = between(holder, min, max);
     return { x: s.x + Math.cos(a) * r, z: s.z + Math.sin(a) * r };
   };
+  const have = (kind) => items.filter((i) => i.kind === kind).length;
 
-  place('log', counts.nearLogs, 3, around([FIRE], 7, 10)); // close by, to teach picking up
-  place('log', counts.beachLogs, 3.5, () => {
+  const { nearLogs, beachLogs, forestLogs, fronds, mussels } = counts;
+  const wanted = nearLogs + beachLogs + forestLogs;
+  const share = Math.max(0, wanted - have('log')) / wanted;
+  place('log', Math.round(nearLogs * share), 3, around([FIRE], 7, 10)); // close by, to teach picking up
+  place('log', Math.round(beachLogs * share), 3.5, () => {
     const x = between(holder, -40, 40);
     return { x, z: shoreAt(x) - between(holder, 1.5, 4) };
   });
-  place('log', counts.forestLogs, 3.5, () => ({ x: between(holder, -40, 40), z: between(holder, -46, -18) }));
-  place('frond', counts.fronds, 1.1, around(PALMS, 1.2, 3));
-  place('mussel', counts.mussels, 0.9, around(ROCKS.slice(0, 4), 1.8, 3));
-  return items;
+  place('log', Math.round(forestLogs * share), 3.5, () => ({ x: between(holder, -40, 40), z: between(holder, -46, -18) }));
+  place('frond', fronds - have('frond'), 1.1, around(PALMS, 1.2, 3));
+  place('mussel', mussels - have('mussel'), 0.9, around(ROCKS.slice(0, 4), 1.8, 3));
+  return nextId;
 }

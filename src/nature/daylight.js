@@ -1,23 +1,17 @@
-// One evening: where the sun and moon are, the weather, and the light they add up to.
+// Where the sun and moon are, and the light they add up to with the weather.
 // Everything follows from the game clock, so both players see the same sky.
-import { SETTINGS as S } from '../rules/settings.js';
+import { CYCLE, DAY, SUNRISE, partOf, weatherAt } from '../rules/calendar.js';
 import { SUN_POWER, domeLight, sunColour } from './atmosphere.js';
 import { clamp01, curve, mix, smoothstep } from './curve.js';
 
-const DAY = S.dayLength;
-const END = S.dayLength + S.stormLength;
 const RAD = Math.PI / 180;
 
 // Degrees above the horizon, and degrees round from straight out to sea (left is negative).
-const sunHeight = curve([[0, 33], [DAY * 0.55, 13], [DAY - 160, 3.2], [DAY - 5, 0], [DAY + 55, -1.1], [DAY + 115, -5.6], [DAY + 172, -12.4], [END - 112, -2.3], [END, 0.9]]);
-const sunTurn = curve([[0, 14], [DAY, -32], [DAY + 80, -36], [DAY + 180, 0], [END - 90, 34], [END, 38]]);
-const moonHeight = curve([[DAY, 20], [END, 42]]);
-const moonTurn = curve([[DAY, 24], [END, -12]]);
-
-const cloud = curve([[0, 0.34], [DAY * 0.6, 0.38], [DAY + 5, 0.45], [DAY + 90, 0.95], [END - 150, 0.95], [END - 35, 0.6], [END, 0.5]]);
-const rain = curve([[DAY + 10, 0], [DAY + 70, 0.85], [DAY + 180, 1], [END - 110, 0.7], [END - 45, 0]]);
-const wind = curve([[0, 0.22], [DAY - 80, 0.26], [DAY + 80, 0.85], [END - 130, 0.9], [END - 20, 0.25]]);
-const mist = curve([[0, 0.05], [DAY * 0.7, 0.1], [DAY + 60, 0.55], [END - 60, 0.6], [END, 0.35]]);
+// From mid-afternoon, through sunset, night and sunrise, back to mid-afternoon.
+const sunHeight = curve([[0, 33], [40, 32], [DAY * 0.55, 13], [DAY - 160, 3.2], [DAY - 5, 0], [DAY + 55, -1.1], [DAY + 115, -5.6], [DAY + 172, -12.4], [SUNRISE - 112, -2.3], [SUNRISE, 0.9], [SUNRISE + 90, 5.5], [SUNRISE + 230, 22], [CYCLE - 30, 32.7], [CYCLE, 33]]);
+const sunTurn = curve([[0, 14], [DAY, -32], [DAY + 80, -36], [DAY + 180, 0], [SUNRISE - 90, 34], [SUNRISE, 38], [CYCLE, 14]]);
+const moonHeight = curve([[DAY - 60, 16], [SUNRISE, 42]]);
+const moonTurn = curve([[DAY - 60, 26], [SUNRISE, -12]]);
 
 const aim = (height, turn) => ({
   x: Math.sin(turn * RAD) * Math.cos(height * RAD),
@@ -25,9 +19,9 @@ const aim = (height, turn) => ({
   z: Math.cos(turn * RAD) * Math.cos(height * RAD),
 });
 
-export const sunAt = (t) => aim(sunHeight(t), sunTurn(t));
-export const moonAt = (t) => aim(moonHeight(t), moonTurn(t));
-export const weatherAt = (t) => ({ cloud: cloud(t), rain: rain(t), wind: wind(t), mist: mist(t) });
+export const sunAt = (t) => aim(sunHeight(partOf(t).into), sunTurn(partOf(t).into));
+export const moonAt = (t) => aim(moonHeight(partOf(t).into), moonTurn(partOf(t).into));
+export { weatherAt };
 
 const brightness = ([r, g, b]) => 0.2126 * r + 0.7152 * g + 0.0722 * b;
 const MOONLIGHT = [0.1, 0.135, 0.2];
@@ -38,7 +32,7 @@ export function lightAt(t) {
   const sun = sunAt(t);
   const moon = moonAt(t);
   const weather = weatherAt(t);
-  const height = sunHeight(t);
+  const height = sunHeight(partOf(t).into);
   const overcast = smoothstep(0.5, 0.95, weather.cloud);
   const night = 1 - smoothstep(-12, -3.6, height); // the moon only counts once the sun is fully gone
 

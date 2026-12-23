@@ -1,6 +1,6 @@
 // One room: up to two players and the real copy of their game.
 // It knows nothing about sockets or timers, so it can run in Node now and on Cloudflare later.
-import { addPlayer, createGame, isOver, removePlayer, step } from '../src/rules/game.js';
+import { addPlayer, createGame, removePlayer, step } from '../src/rules/game.js';
 
 const MAX_PLAYERS = 2;
 const SNAPSHOT_EVERY = 3; // ticks, so 20 times a second
@@ -13,7 +13,7 @@ export class Room {
     this.code = code;
     this.makeSeed = makeSeed;
     this.members = new Map(); // player id -> { send, ack, itemsSent }
-    this.phase = 'lobby'; // lobby, playing, over
+    this.phase = 'lobby'; // lobby or playing
     this.state = null;
     this.run = 0; // counts restarts, so late messages from an old run are ignored
     this.inbox = [];
@@ -55,7 +55,7 @@ export class Room {
     const member = this.members.get(id);
     if (!member || typeof message !== 'object' || message === null) return;
     if (message.t === 'start' && this.phase !== 'playing') {
-      this.start(message.scenario === 'storm' ? 'storm' : 'full');
+      this.start(message.scenario === 'sunset' ? 'sunset' : 'afternoon');
     } else if (message.t === 'in' && message.run === this.run && Array.isArray(message.ticks)) {
       for (const entry of message.ticks.slice(0, MAX_TICKS_PER_MESSAGE)) {
         if (!Array.isArray(entry)) continue;
@@ -83,12 +83,7 @@ export class Room {
     const actions = this.inbox;
     this.inbox = [];
     this.events.push(...step(this.state, actions));
-    const over = isOver(this.state);
-    if (over || this.state.tick % SNAPSHOT_EVERY === 0) this.sendSnapshots();
-    if (over) {
-      this.phase = 'over';
-      this.sendLobby();
-    }
+    if (this.state.tick % SNAPSHOT_EVERY === 0) this.sendSnapshots();
   }
 
   sendLobby() {
@@ -103,8 +98,8 @@ export class Room {
   }
 
   sendSnapshots() {
-    // The gust plan never changes and items rarely do, so they are left out when they can be.
-    const { gusts, items, ...rest } = this.state;
+    // Things lying about rarely change, so they are left out when they can be.
+    const { items, ...rest } = this.state;
     const itemsNow = JSON.stringify(items);
     for (const member of this.members.values()) {
       const message = { t: 'state', ack: member.ack, state: rest, events: this.events };

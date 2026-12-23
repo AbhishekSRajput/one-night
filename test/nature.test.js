@@ -2,13 +2,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { SETTINGS as S } from '../src/rules/settings.js';
+import { CYCLE } from '../src/rules/calendar.js';
 import { LAND, POSTS, ROCKS, SEATS, START, TREES, onLand, scatterItems, shoreAt } from '../src/rules/world.js';
 import { lightAt, moonAt, sunAt, weatherAt } from '../src/nature/daylight.js';
 import { skyRadiance, sunColour } from '../src/nature/atmosphere.js';
 import { GROUND, heightAt, slopeAt } from '../src/nature/terrain.js';
 import { seaLevelAt, waveHeight } from '../src/nature/waves.js';
 
-const END = S.dayLength + S.stormLength;
+const END = S.dayLength + S.nightLength;
 const degrees = (v) => (Math.asin(v.y / Math.hypot(v.x, v.y, v.z)) * 180) / Math.PI;
 const times = (step, from = 0, to = END) => Array.from({ length: Math.floor((to - from) / step) + 1 }, (_, i) => from + i * step);
 const walkable = (step = 1.5) => {
@@ -20,7 +21,7 @@ const walkable = (step = 1.5) => {
 
 test('the evening is long: about twelve minutes of light and six of night', () => {
   assert.ok(S.dayLength >= 600 && S.dayLength <= 900);
-  assert.ok(S.stormLength >= 300 && S.stormLength <= 480);
+  assert.ok(S.nightLength >= 300 && S.nightLength <= 480);
 });
 
 test('the sun starts in a clear afternoon and sets over the sea as the day ends', () => {
@@ -32,7 +33,7 @@ test('the sun starts in a clear afternoon and sets over the sea as the day ends'
 });
 
 test('the sun is well below the horizon at night and up again by the end', () => {
-  assert.ok(degrees(sunAt(S.dayLength + S.stormLength / 2)) < -10);
+  assert.ok(degrees(sunAt(S.dayLength + S.nightLength / 2)) < -10);
   assert.ok(degrees(sunAt(END)) > 0.5);
   assert.ok(sunAt(END).z > 0, 'rises over the sea too, where people are looking');
   assert.ok(sunAt(END).x * sunAt(S.dayLength).x < 0, 'on the other side from where it set');
@@ -48,7 +49,7 @@ test('nothing in the light ever jumps', () => {
   const seen = (l, colour) => colour.map((c) => c * l.exposure);
   const daylight = Math.max(...seen(lightAt(0), lightAt(0).key.colour));
   let last = null;
-  for (const t of times(0.5)) {
+  for (const t of times(0.5, 0, CYCLE * 3)) {
     const l = lightAt(t);
     const colours = [...seen(l, l.key.colour), ...seen(l, l.sky), ...seen(l, l.bounce)];
     const amounts = [l.stars, l.cloud, l.rain, l.wind, l.mist, l.overcast, l.night];
@@ -70,11 +71,11 @@ test('nothing in the light ever jumps', () => {
 test('late light is warmer than early light, and night is dark but never black', () => {
   const warmth = (t) => sunColour(sunAt(t))[0] / sunColour(sunAt(t))[2];
   assert.ok(warmth(S.dayLength - 90) > warmth(0) * 1.8);
-  const night = lightAt(S.dayLength + S.stormLength / 2);
+  const night = lightAt(S.dayLength + S.nightLength / 2);
   const day = lightAt(60);
   const seen = (l) => (l.sky[1] + l.key.colour[1]) * l.exposure;
   assert.ok(seen(night) > seen(day) * 0.015 && seen(night) < seen(day) * 0.4, `${seen(night) / seen(day)}`);
-  assert.ok(moonAt(S.dayLength + S.stormLength / 2).y > 0.2, 'the moon is up');
+  assert.ok(moonAt(S.dayLength + S.nightLength / 2).y > 0.2, 'the moon is up');
 });
 
 test('the sky is a real sky: blue above, bright near the sun, red low down at sunset', () => {
@@ -100,7 +101,7 @@ test('the sky is a real sky: blue above, bright near the sun, red low down at su
 test('the storm gathers slowly before dark and clears before sunrise', () => {
   assert.ok(weatherAt(60).cloud < 0.5 && weatherAt(60).rain === 0);
   assert.ok(weatherAt(S.dayLength - 60).rain === 0, 'the sunset is dry');
-  assert.ok(weatherAt(S.dayLength + S.stormLength / 2).rain > 0.8);
+  assert.ok(weatherAt(S.dayLength + S.nightLength / 2).rain > 0.8);
   assert.equal(weatherAt(END - 5).rain, 0);
   assert.ok(weatherAt(END).cloud < 0.6);
 });
@@ -138,7 +139,11 @@ test('feet meet the ground: the drawn ground matches the calculated ground', () 
 
 test('things stand on the ground: items, trees, rocks and seats are all above water', () => {
   for (let seed = 1; seed <= 40; seed++)
-    for (const item of scatterItems({ rng: seed }, S.crew[2].items)) assert.ok(heightAt(item.x, item.z) > 0.1);
+  {
+      const items = [];
+      scatterItems({ rng: seed }, S.crew[2].items, items);
+      for (const item of items) assert.ok(heightAt(item.x, item.z) > 0.1);
+    }
   for (const p of [...TREES, ...ROCKS, ...SEATS, START]) assert.ok(heightAt(p.x, p.z) > 0.1);
 });
 
@@ -161,7 +166,7 @@ test('sea: rougher in the storm than in the afternoon', () => {
     for (let i = 0; i < 400; i++) sum += waveHeight(3, 45, from + i * 0.21) ** 2;
     return Math.sqrt(sum / 400);
   };
-  assert.ok(roughness(S.dayLength + S.stormLength / 2) > roughness(60) * 1.5);
+  assert.ok(roughness(S.dayLength + S.nightLength / 2) > roughness(60) * 1.5);
 });
 
 test('sea: water runs up the sand but never reaches the camp or the seats', () => {
@@ -174,4 +179,20 @@ test('sea: water runs up the sand but never reaches the camp or the seats', () =
   }
   assert.ok(highest - lowest > 0.12, 'the edge visibly moves');
   for (const p of [{ x: 0, z: 0 }, START, ...SEATS]) assert.ok(heightAt(p.x, p.z) > highest + 0.15, `${p.x},${p.z}`);
+});
+
+test('after the storm, a night to remember: the second one is clear, with stars and a moon', () => {
+  const night = lightAt(CYCLE + S.dayLength + S.nightLength / 2);
+  assert.ok(night.stars > 0.9 && night.rain === 0);
+  assert.ok(night.moon.y > 0.2);
+  assert.equal(lightAt(S.dayLength + S.nightLength / 2).stars < 0.1, true);
+});
+
+test('morning climbs slowly into day, and every afternoon begins like the last', () => {
+  assert.ok(degrees(sunAt(END + 30)) > degrees(sunAt(END)));
+  assert.ok(degrees(sunAt(CYCLE - 1)) > 25);
+  for (const t of [0, 100, 600]) {
+    const [a, b] = [sunAt(t), sunAt(t + CYCLE)];
+    assert.ok(Math.abs(a.x - b.x) + Math.abs(a.y - b.y) + Math.abs(a.z - b.z) < 1e-9);
+  }
 });

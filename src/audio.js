@@ -1,4 +1,5 @@
 import { currentGust } from './rules/game.js';
+import { weatherAt } from './rules/calendar.js';
 import { FIRE } from './rules/world.js';
 
 /** Rough generated sound: enough to play by ear. Step 3 replaces it. */
@@ -68,33 +69,27 @@ export class Sound {
     if (type.startsWith('take-')) this.blip(330);
     else if (type === 'stack' || type === 'feed') this.blip(170, 0.12, 0.2);
     else if (type === 'patch' || type === 'cook' || type === 'light') this.blip(440, 0.25, 0.14, 'triangle', 1.5);
-    else if (type === 'refused') this.blip(150, 0.12, 0.08, 'square');
-    else if (type === 'fire-out') this.blip(300, 0.9, 0.25, 'sawtooth', 0.2);
+    else if (type === 'refused') this.blip(190, 0.1, 0.05);
     else if (type === 'ping') {
-      this.blip(kind === 'help' ? 988 : 659, 0.16, 0.2, 'sine');
-      setTimeout(() => this.blip(kind === 'help' ? 740 : 880, 0.22, 0.2, 'sine'), 130);
-    } else if (type === 'down') this.blip(220, 1, 0.25, 'triangle', 0.35);
-    else if (type === 'revived') this.blip(330, 0.7, 0.2, 'triangle', 2);
-    else if (type === 'joined' || type === 'left') this.blip(520, 0.3, 0.12, 'sine', type === 'left' ? 0.6 : 1.5);
-    else if (type === 'won') this.blip(392, 1.2, 0.2, 'triangle', 2);
-    else if (type === 'lost') this.blip(200, 1.6, 0.25, 'triangle', 0.4);
+      this.blip(kind === 'cold' ? 740 : 659, 0.22, 0.1, 'sine');
+      setTimeout(() => this.blip(kind === 'cold' ? 622 : 880, 0.3, 0.1, 'sine'), 170);
+    }
   }
 
   update(state, me, yaw) {
     if (!this.ctx) return;
     const now = this.ctx.currentTime;
     const set = (param, value) => param.setTargetAtTime(value, now, 0.25);
-    const storm = state.phase === 'storm' ? 1 : 0;
-    set(this.surf.gain.gain, 0.16 + storm * 0.12);
-    set(this.rain.gain.gain, storm * 0.1);
-    set(this.wind.gain.gain, 0.05 + storm * 0.3);
-    set(this.wind.filter.frequency, 320 + Math.sin(now * 0.7) * 90);
-
-    const g = currentGust(state);
-    // The howl rises through the warning, from the side the wind comes from.
-    set(this.gust.gain.gain, !g ? 0 : g.stage === 'warning' ? 0.25 + g.progress * 0.6 : 1.3);
-    set(this.gust.filter.frequency, !g ? 400 : g.stage === 'warning' ? 450 + g.progress * 500 : 1000);
-    if (g) set(this.gust.pan.pan, 0.85 * (Math.cos(g.angle) * Math.cos(yaw) - Math.sin(g.angle) * Math.sin(yaw)));
+    const { rain, wind } = weatherAt(state.time);
+    const gust = currentGust(state);
+    set(this.surf.gain.gain, 0.15 + 0.1 * wind);
+    set(this.rain.gain.gain, rain * 0.075);
+    set(this.wind.gain.gain, 0.02 + wind * 0.2);
+    set(this.wind.filter.frequency, 300 + Math.sin(now * 0.4) * 70);
+    // A gust is just the wind breathing in, from the side it comes from.
+    set(this.gust.gain.gain, gust ? gust.strength * 0.4 : 0);
+    set(this.gust.filter.frequency, 380 + (gust ? gust.strength * 260 : 0));
+    if (gust) set(this.gust.pan.pan, 0.7 * (Math.cos(gust.angle) * Math.cos(yaw) - Math.sin(gust.angle) * Math.sin(yaw)));
 
     const near = Math.max(0, 1 - Math.hypot(me.x - FIRE.x, me.z - FIRE.z) / 14);
     if (state.fire.lit && near > 0 && now > this.nextCrackle) {

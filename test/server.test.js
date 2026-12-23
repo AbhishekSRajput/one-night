@@ -95,3 +95,27 @@ test('a flood of messages, or a huge one, gets hung up on', () => {
     host.stop();
   }
 });
+
+test('a game nobody is touching closes in the end, but watching quietly for a long time is fine', async () => {
+  let closed = 0;
+  const host = new RoomHost('TEST25', { untouchedLasts: 400, onClosed: () => closed++ });
+  const a = fakeSocket();
+  const line = host.connect(a);
+  line.message(JSON.stringify({ t: 'start' }));
+  let seq = 0;
+  const send = (move) => line.message(JSON.stringify({ t: 'in', run: 1, ticks: [[++seq, [move]]] }));
+  // Looking around now and then counts as being there.
+  for (let i = 0; i < 6; i++) {
+    await pause(100);
+    send({ type: 'move', x: 0, z: 0, yaw: i });
+  }
+  assert.equal(closed, 0);
+  // An open page keeps sending the same stillness. That is a forgotten tab.
+  for (let i = 0; i < 6; i++) {
+    await pause(100);
+    send({ type: 'move', x: 0, z: 0, yaw: 5 });
+  }
+  assert.equal(closed, 1);
+  assert.equal(a.got.at(-1).reason, 'idle');
+  assert.ok(new RoomHost('TEST26').untouchedLasts >= 40 * 60_000, 'at least forty quiet minutes');
+});

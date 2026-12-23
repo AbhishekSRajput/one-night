@@ -5,6 +5,7 @@ import { Room } from './room.js';
 
 const EMPTY_ROOM_LASTS = 60_000; // time to come back after both players drop out
 const IDLE_ROOM_LASTS = 20 * 60_000; // nobody is playing, so stop using the server
+const UNTOUCHED_LASTS = 60 * 60_000; // a game left open with nobody there. An hour of quiet watching is fine
 const MAX_MESSAGE = 64 * 1024;
 const MAX_MESSAGES_PER_SECOND = 150;
 const LETTERS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'; // no I, L, O, 0 or 1
@@ -28,8 +29,9 @@ export function refuse(socket, reason) {
 
 export class RoomHost {
   /** `onClosed` runs once the room is gone for good. */
-  constructor(code, { origins = [], onClosed = () => {}, emptyLasts = EMPTY_ROOM_LASTS, idleLasts = IDLE_ROOM_LASTS } = {}) {
-    Object.assign(this, { origins, onClosed, emptyLasts, idleLasts });
+  constructor(code, { origins = [], onClosed = () => {}, emptyLasts = EMPTY_ROOM_LASTS, idleLasts = IDLE_ROOM_LASTS, untouchedLasts = UNTOUCHED_LASTS } = {}) {
+    Object.assign(this, { origins, onClosed, emptyLasts, idleLasts, untouchedLasts });
+    this.touched = Date.now();
     this.room = new Room(code);
     this.sockets = new Set();
     this.clock = null;
@@ -48,6 +50,7 @@ export class RoomHost {
     this.sockets.add(socket);
     this.review();
 
+    let heading = null;
     let second = 0;
     let count = 0;
     return {
@@ -62,6 +65,12 @@ export class RoomHost {
         } catch {
           return; // not our game talking
         }
+        // Moving, looking round or doing anything counts as being there. A forgotten tab sends only stillness.
+        const actions = Array.isArray(message?.ticks) ? message.ticks.flatMap((t) => (Array.isArray(t?.[1]) ? t[1] : [])) : [{}];
+        for (const a of actions) {
+          if (a?.type !== 'move' || a.x || a.z || a.yaw !== heading) this.touched = Date.now();
+          if (a?.type === 'move') heading = a.yaw;
+        }
         this.room.receive(id, message);
         this.review();
       },
@@ -75,8 +84,10 @@ export class RoomHost {
 
   /** Starts or stops the clock and the closing timer to match what the room is doing. */
   review() {
+    if (this.stopped) return;
     const playing = this.room.phase === 'playing';
     if (playing && !this.clock) {
+      this.touched = Date.now();
       let last = Date.now();
       let spare = 0;
       this.clock = setInterval(() => {
@@ -84,7 +95,7 @@ export class RoomHost {
         spare = Math.min(0.5, spare + (now - last) / 1000);
         last = now;
         for (; spare >= TICK; spare -= TICK) this.room.tick();
-        if (this.room.phase !== 'playing') this.review();
+        if (now - this.touched > this.untouchedLasts) this.stop('idle');
       }, 8);
     } else if (!playing && this.clock) {
       clearInterval(this.clock);
@@ -99,6 +110,8 @@ export class RoomHost {
   }
 
   stop(reason) {
+    if (this.stopped) return;
+    this.stopped = true;
     clearInterval(this.clock);
     clearTimeout(this.closing);
     this.clock = null;

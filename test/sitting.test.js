@@ -22,14 +22,10 @@ test('you can sit down anywhere, stay as long as you like, and get up by walking
   assert.ok(Math.hypot(p.x - x, p.z - z) < 1.2);
 });
 
-test('sitting again stands you up, and you cannot sit while collapsed', () => {
+test('sitting again stands you up', () => {
   const state = createGame();
   const p = state.players[0];
   step(state, [act('p1', sit)]);
-  step(state, [act('p1', sit)]);
-  assert.equal(p.sitting, null);
-  p.down = true;
-  p.downLeft = 20;
   step(state, [act('p1', sit)]);
   assert.equal(p.sitting, null);
 });
@@ -65,7 +61,7 @@ test('sitting by the fire warms you faster than standing', () => {
     const state = createGame();
     const p = state.players[0];
     Object.assign(p, { x: 0, z: 2, warmth: 40 });
-    state.fire = { lit: true, fuel: 3, lostInStorm: false };
+    state.fire = { lit: true, fuel: 3 };
     if (sitting) step(state, [act('p1', sit)]);
     for (let i = 0; i < 300; i++) step(state);
     return p.warmth;
@@ -78,7 +74,7 @@ test('you can feed the fire without getting up', () => {
   const p = state.players[0];
   const seat = SEATS.findIndex((s) => Math.hypot(s.x, s.z) < S.fire.warmRadius);
   Object.assign(p, { x: SEATS[seat].x, z: SEATS[seat].z + 0.8 });
-  state.fire = { lit: true, fuel: 1, lostInStorm: false };
+  state.fire = { lit: true, fuel: 1 };
   state.pile = 1;
   step(state, [act('p1', sit)]);
   assert.equal(p.sitting?.seat, seat);

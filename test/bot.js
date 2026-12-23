@@ -1,7 +1,8 @@
-// A simple player for balancing. It only sends actions, exactly like a person would,
+// A simple player for trying the game out. It only sends actions, exactly like a person would,
 // and it hesitates between jobs so its times are closer to human ones.
-import { currentGust, isOver, isShielding, rulesFor, roofNeeded, roofDone, step, createGame, TICK } from '../src/rules/game.js';
+import { rulesFor, roofNeeded, roofDone, step, createGame, TICK } from '../src/rules/game.js';
 import { SETTINGS as S } from '../src/rules/settings.js';
+import { CYCLE, SUNRISE, partOf } from '../src/rules/calendar.js';
 import { FIRE, PILE, POSTS } from '../src/rules/world.js';
 
 const dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
@@ -10,8 +11,8 @@ const JOB_SECONDS = { wood: 36, roof: 75, food: 36 };
 
 export class Bot {
   /** `source` is anything with a `state`: a plain holder, or an online session. */
-  constructor(source, id, { jobs = [], shields = true, nightRuns = true, hesitation = 1.2, tends = true, runner = false } = {}) {
-    Object.assign(this, { source, id, jobs, shields, nightRuns, hesitation, tends, runner });
+  constructor(source, id, { jobs = [], nightRuns = true, hesitation = 1.2, tends = true, runner = false } = {}) {
+    Object.assign(this, { source, id, jobs, nightRuns, hesitation, tends, runner });
     this.aim = null; // the item this bot is walking to, so a friend picks another
     this.friends = [];
     this.log = [];
@@ -126,26 +127,12 @@ export class Bot {
     yield* this.goTo(FIRE);
     while (this.state.time < S.dayLength - 30) yield []; // light the fire as it gets dark
     while (true) {
-      const fallen = this.state.players.find((p) => p.down && p.id !== this.id);
-      if (fallen && !this.me.down) yield* this.rescue(fallen);
-      else yield* this.night();
+      yield* this.night();
     }
-  }
-
-  *rescue({ id }) {
-    const friend = () => this.state.players.find((p) => p.id === id) ?? { down: false, ...FIRE };
-    yield [{ type: 'drop' }];
-    yield* this.goTo(friend(), 1.2, () => !friend().down);
-    yield [{ type: 'use', target: `player:${id}` }];
-    if (this.me.use) yield* this.goTo(FIRE, 2, () => !friend().down);
-    yield [{ type: 'release' }];
-    if (!this.state.fire.lit) yield* this.use('fire');
-    yield* this.wait(1);
   }
 
   *night() {
     const { state } = this;
-    const gust = currentGust(state);
     const hasLog = state.pile > 0 || this.me.hands.kind === 'log';
     if (hasLog && state.fire.lit === false) {
       yield* this.goTo(FIRE);
@@ -153,9 +140,6 @@ export class Bot {
     } else if (hasLog && state.fire.fuel < 1.5) {
       yield* this.goTo(FIRE);
       yield* this.use('fire');
-    } else if (gust && this.shields && !(this.runner && this.friends.length) && !isShielding(this.me, gust)) {
-      yield* this.wait(this.hesitation * 0.4);
-      yield* this.goTo({ x: Math.cos(gust.angle) * 1.7, z: Math.sin(gust.angle) * 1.7 }, 0.5);
     } else if ((!hasLog || (this.runner && state.pile < 6)) && this.nightRuns && this.me.warmth > 75 && state.items.some((i) => i.kind === 'log')) {
       yield* this.wood(2);
     } else {
@@ -164,38 +148,16 @@ export class Bot {
   }
 }
 
-export function play(seed, plans, scenario) {
+/** Plays from the afternoon until sunrise. `kept` says whether the fire burned all night. */
+export function play(seed, plans, { nights = 1 } = {}) {
   const playerIds = plans.map((_, i) => `p${i + 1}`);
-  const state = createGame({ seed, playerIds, scenario });
+  const state = createGame({ seed, playerIds });
   const bots = plans.map((plan, i) => new Bot({ state }, playerIds[i], plan));
   for (const bot of bots) bot.friends = bots.filter((b) => b !== bot);
-  let dusk = null;
-  while (!isOver(state)) {
+  let kept = true;
+  while (state.time < (nights - 1) * CYCLE + SUNRISE) {
     step(state, bots.flatMap((b) => b.next()));
-    if (!dusk && state.phase !== 'day')
-      dusk = { pile: state.pile, roof: roofDone(state), fed: state.players[0].fed };
+    if (partOf(state.time).part === 'night' && !state.fire.lit) kept = false;
   }
-  return { state, bots, dusk };
+  return { state, bots, kept };
 }
-
-export const STRATEGIES = {
-  'do nothing': { jobs: [], tends: false },
-  'wood only': { jobs: Array(9).fill('wood') },
-  'wood, then roof': { jobs: ['wood', 'wood', 'roof', 'wood', 'wood'] },
-  'wood, then food': { jobs: ['wood', 'wood', 'food', 'wood', 'wood', 'wood'] },
-  'roof and food, no wood': { jobs: ['roof', 'food'] },
-  'all three': { jobs: ['wood', 'roof', 'food', 'wood', 'wood'] },
-  'wood only, ignores gusts': { jobs: Array(9).fill('wood'), shields: false },
-  'roof plan, ignores gusts': { jobs: ['wood', 'wood', 'roof', 'wood', 'wood'], shields: false },
-};
-
-// Two players. The second one runs for wood at night while the first shields the fire.
-export const DUOS = {
-  'both do nothing': [{ jobs: [], tends: false }, { jobs: [], tends: false }],
-  'both only gather wood': [{ jobs: Array(9).fill('wood') }, { jobs: Array(9).fill('wood'), runner: true }],
-  'one wood, one roof': [{ jobs: Array(9).fill('wood') }, { jobs: ['roof', 'wood', 'wood'], runner: true }],
-  'wood, and both eat': [{ jobs: ['wood', 'wood', 'food', 'wood', 'wood'] }, { jobs: ['wood', 'food', 'wood', 'wood', 'wood'], runner: true }],
-  'everything': [{ jobs: ['wood', 'food', 'wood', 'wood', 'wood'] }, { jobs: ['roof', 'food', 'wood'], runner: true }],
-  'one friend does nothing': [{ jobs: Array(9).fill('wood') }, { jobs: [], tends: false }],
-  'nobody shields': [{ jobs: Array(9).fill('wood'), shields: false }, { jobs: ['roof', 'wood', 'wood'], shields: false }],
-};

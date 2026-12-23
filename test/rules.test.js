@@ -1,9 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createGame, step, currentGust, isShielding, describeTarget, facingTarget, TICK } from '../src/rules/game.js';
+import { createGame, step, describeTarget, facingTarget, secondsPerLog, TICK } from '../src/rules/game.js';
 import { SETTINGS as S } from '../src/rules/settings.js';
 import { COLLIDERS, onLand } from '../src/rules/world.js';
-import { play, STRATEGIES } from './bot.js';
+import { CYCLE, gustsFor } from '../src/rules/calendar.js';
 
 const run = (state, seconds, actions = []) => {
   const events = [...step(state, actions)];
@@ -77,7 +77,7 @@ test('fire: light, feed, cook, and burn out', () => {
   p.hands = { kind: 'mussel', count: 1 };
   run(state, S.hold.cook + 0.1, [act('p1', { type: 'use', target: 'fire' })]);
   assert.ok(p.fed);
-  const events = run(state, S.fire.secondsPerLogDay * 2);
+  const events = run(state, S.fire.secondsPerLogDry * 2);
   assert.ok(events.some((e) => e.type === 'fire-out'));
 });
 
@@ -90,26 +90,25 @@ test('letting go of E cancels the job', () => {
   assert.equal(state.fire.lit, false);
 });
 
-test('each roof panel slows the fire, and shielding stops a gust stealing fuel', () => {
-  const burn = (roof, shield) => {
-    const state = createGame({ scenario: 'storm' });
-    state.roof = roof;
-    while (currentGust(state)?.stage !== 'blowing') step(state);
-    const { angle } = currentGust(state);
-    if (shield) Object.assign(state.players[0], { x: Math.cos(angle) * 1.5, z: Math.sin(angle) * 1.5 });
-    assert.equal(isShielding(state.players[0], currentGust(state)), shield);
-    state.fire.lit = true;
-    state.fire.fuel = 4;
-    run(state, S.gust.blow - 0.1);
+test('a finished roof makes a rainy night easy on the fire, and dry nights are easy anyway', () => {
+  const lasts = (time, roof) => secondsPerLog(Object.assign(createGame(), { time, roof }));
+  const wet = S.dayLength + 200;
+  const [none, half, full] = [[0, 0, 0, 0], [1, 1, 0, 0], [1, 1, 1, 1]].map((roof) => lasts(wet, roof));
+  assert.ok(none < half && half < full);
+  assert.ok(lasts(CYCLE + wet, [0, 0, 0, 0]) >= full);
+});
+
+test('standing on the windy side shelters the fire a little', () => {
+  const burned = (inTheWay) => {
+    const state = createGame({ seed: 2 });
+    const [gust] = gustsFor(2, 0);
+    Object.assign(state, { time: gust.at, tick: Math.round(gust.at * S.tickRate), fire: { lit: true, fuel: 4 } });
+    const d = inTheWay ? 1.6 : -1.6;
+    Object.assign(state.players[0], { x: Math.cos(gust.angle) * d, z: Math.sin(gust.angle) * d });
+    run(state, 8);
     return 4 - state.fire.fuel;
   };
-  const none = [0, 0, 0, 0];
-  const half = [1, 1, 0, 0];
-  const full = [1, 1, 1, 1];
-  // Seed 1's first gust must not blow from where the player starts, or the test means nothing.
-  assert.ok(burn(none, false) > burn(none, true) * 1.5, 'shielding is worth doing');
-  assert.ok(burn(none, true) > burn(half, true));
-  assert.ok(burn(half, true) > burn(full, true));
+  assert.ok(burned(false) > burned(true) * 1.3);
 });
 
 test('every item can be reached, and players never leave land or enter obstacles', () => {
@@ -126,17 +125,6 @@ test('every item can be reached, and players never leave land or enter obstacles
     for (let i = 0; i < 30; i++) step(state, [act('p1', { type: 'move', x: 0, z: 1, run: true, yaw: n * 2.4 })]);
     assert.ok(onLand(state.players[0], 0.3));
   }
-});
-
-test('the storm practice run can be spent sitting by the fire, or tending it', () => {
-  assert.equal(play(3, [STRATEGIES['do nothing']], 'storm').state.phase, 'won');
-  assert.equal(play(3, [{ jobs: [] }], 'storm').state.phase, 'won');
-});
-
-test('two players share one fire and can win together', () => {
-  const { state } = play(5, [{ jobs: ['wood', 'wood', 'wood', 'wood'] }, { jobs: ['roof', 'wood'] }]);
-  assert.equal(state.phase, 'won');
-  assert.ok(state.players.every((p) => !p.down));
 });
 
 test('the camera steers, and the body points where it is told', () => {

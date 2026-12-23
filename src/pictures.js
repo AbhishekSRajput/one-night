@@ -10,12 +10,14 @@ export async function takePicture(view, name, { frames = 0, ratio = 1, save = tr
   const spot = VIEWPOINTS[name];
   const session = new LocalSession({ seed: 12 });
   const { state } = session;
-  Object.assign(state, { time: spot.time, tick: spot.time * 60, phase: spot.time < 720 ? 'day' : 'storm' });
+  Object.assign(state, { time: spot.time, tick: spot.time * 60 });
   if (spot.fire) Object.assign(state.fire, { lit: true, fuel: spot.fire });
   if (spot.fire) state.pile = 5;
+  if (spot.warmth !== undefined) session.player.warmth = spot.warmth;
   if (spot.time > 700) state.roof = [1, 1, 1, 0];
   const p = session.player;
-  if (spot.fire) Object.assign(p, { x: -0.46, z: 2.15, yaw: 0, sitting: { seat: 1, spot: 0 } });
+  if (spot.standing) Object.assign(p, { x: 0, z: 10, yaw: 2.6 });
+  else if (spot.fire) Object.assign(p, { x: -0.46, z: 2.15, yaw: 0, sitting: { seat: 1, spot: 0 } });
   else Object.assign(p, { x: -4.54, z: 10.6, yaw: Math.PI, sitting: { seat: 0, spot: 0 } });
   const look = { yaw: p.yaw, facing: p.yaw, pitch: 0 };
 
